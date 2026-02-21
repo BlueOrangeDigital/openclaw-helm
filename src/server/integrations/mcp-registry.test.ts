@@ -11,7 +11,8 @@ class MockAdapter extends BaseAdapter {
 
   async callTool(
     method: string,
-    params: Record<string, unknown>
+    params: Record<string, unknown>,
+    _credentials?: Record<string, string>,
   ): Promise<unknown> {
     if (method === "doSomething") {
       return { success: true, params };
@@ -39,7 +40,8 @@ class AnotherMockAdapter extends BaseAdapter {
 
   async callTool(
     method: string,
-    params: Record<string, unknown>
+    params: Record<string, unknown>,
+    _credentials?: Record<string, string>,
   ): Promise<unknown> {
     return { method, params };
   }

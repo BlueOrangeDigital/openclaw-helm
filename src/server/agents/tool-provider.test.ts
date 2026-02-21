@@ -22,8 +22,15 @@ function createMockRegistry(
   } as unknown as MCPRegistry;
 }
 
-function createMockCredentialStore(): CredentialStore {
-  return {} as CredentialStore;
+function createMockCredentialStore(
+  credentials: Record<string, string> = { apiKey: "test-key" },
+): CredentialStore {
+  return {
+    retrieve: vi.fn().mockResolvedValue(credentials),
+    store: vi.fn(),
+    delete: vi.fn(),
+    updateStatus: vi.fn(),
+  } as unknown as CredentialStore;
 }
 
 describe("ToolProvider", () => {
@@ -97,7 +104,7 @@ describe("ToolProvider", () => {
   });
 
   describe("handleToolCall", () => {
-    it("routes to correct adapter.method via registry", async () => {
+    it("retrieves credentials and passes them to adapter.callTool", async () => {
       const mockCallTool = vi.fn().mockResolvedValue({ ok: true });
       const registry = createMockRegistry({
         apollo: {
@@ -105,14 +112,46 @@ describe("ToolProvider", () => {
           callTool: mockCallTool,
         },
       });
+      const creds = { apiKey: "apollo-key-123" };
+      const credStore = createMockCredentialStore(creds);
 
-      const provider = new ToolProvider(registry, createMockCredentialStore());
-      const result = await provider.handleToolCall("apollo.searchPeople", {
-        query: "CEO",
-      });
+      const provider = new ToolProvider(registry, credStore);
+      const result = await provider.handleToolCall(
+        "apollo.searchPeople",
+        { query: "CEO" },
+        "user_1",
+      );
 
       expect(result).toEqual({ ok: true });
-      expect(mockCallTool).toHaveBeenCalledWith("searchPeople", { query: "CEO" });
+      expect(credStore.retrieve).toHaveBeenCalledWith("user_1", "apollo");
+      expect(mockCallTool).toHaveBeenCalledWith(
+        "searchPeople",
+        { query: "CEO" },
+        creds,
+      );
+    });
+
+    it("throws when credentials not found", async () => {
+      const registry = createMockRegistry({
+        slack: {
+          getAvailableTools: () => [],
+          callTool: vi.fn(),
+        },
+      });
+      const credStore = {
+        retrieve: vi.fn().mockRejectedValue(
+          new Error('No credentials found for user "user_1" integration "slack"'),
+        ),
+        store: vi.fn(),
+        delete: vi.fn(),
+        updateStatus: vi.fn(),
+      } as unknown as CredentialStore;
+
+      const provider = new ToolProvider(registry, credStore);
+
+      await expect(
+        provider.handleToolCall("slack.postMessage", { text: "hi" }, "user_1"),
+      ).rejects.toThrow("No credentials found");
     });
   });
 });

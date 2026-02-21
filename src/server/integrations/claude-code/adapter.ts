@@ -28,7 +28,8 @@ export class ClaudeCodeAdapter extends BaseAdapter {
     return this.credentials.baseUrl || "https://internal.bodi.dev/api/claude-code";
   }
 
-  async callTool(method: string, params: Record<string, unknown>): Promise<unknown> {
+  async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
+    if (credentials) this.credentials = credentials;
     switch (method) {
       case "generateAsset":
         return this.generateAsset(

@@ -44,9 +44,11 @@ export class ToolProvider {
   async handleToolCall(
     toolName: string,
     params: Record<string, unknown>,
+    userId: string,
   ): Promise<unknown> {
     const [adapterName, methodName] = toolName.split(".");
+    const credentials = await this.credentialStore.retrieve(userId, adapterName);
     const adapter = this.registry.getAdapter(adapterName);
-    return adapter.callTool(methodName, params);
+    return adapter.callTool(methodName, params, credentials);
   }
 }

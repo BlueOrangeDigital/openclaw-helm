@@ -23,7 +23,7 @@ export class HubSpotAdapter extends BaseAdapter {
     }
   }
 
-  async callTool(method: string, params: Record<string, unknown>): Promise<unknown> {
+  async callTool(method: string, params: Record<string, unknown>, _credentials?: Record<string, string>): Promise<unknown> {
     switch (method) {
       case "createContact":
         return this.createContact(params.data as Record<string, unknown>);

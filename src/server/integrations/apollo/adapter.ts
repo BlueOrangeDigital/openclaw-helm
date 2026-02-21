@@ -18,7 +18,7 @@ export class ApolloAdapter extends BaseAdapter {
     }
   }
 
-  async callTool(method: string, params: Record<string, unknown>): Promise<unknown> {
+  async callTool(method: string, params: Record<string, unknown>, _credentials?: Record<string, string>): Promise<unknown> {
     switch (method) {
       case "searchPeople":
         return this.searchPeople(params.query as string);

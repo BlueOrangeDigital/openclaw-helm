@@ -14,7 +14,7 @@ export class WebResearchAdapter extends BaseAdapter {
     }
   }
 
-  async callTool(method: string, params: Record<string, unknown>): Promise<unknown> {
+  async callTool(method: string, params: Record<string, unknown>, _credentials?: Record<string, string>): Promise<unknown> {
     switch (method) {
       case "search":
         return this.search(params.query as string);

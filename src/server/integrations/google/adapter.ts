@@ -24,7 +24,8 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
     }
   }
 
-  async callTool(method: string, params: Record<string, unknown>): Promise<unknown> {
+  async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
+    if (credentials) this.credentials = credentials;
     switch (method) {
       case "createDoc":
         return this.createDoc(params.title as string, params.content as string);

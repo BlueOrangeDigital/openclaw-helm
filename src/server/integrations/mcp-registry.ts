@@ -36,9 +36,9 @@ export class MCPRegistry {
     name: string,
     method: string,
     params: Record<string, unknown>,
-    _credentials: Record<string, string>
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const adapter = this.getAdapter(name);
-    return adapter.callTool(method, params);
+    return adapter.callTool(method, params, credentials);
   }
 }

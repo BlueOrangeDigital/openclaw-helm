@@ -19,7 +19,8 @@ export abstract class BaseAdapter {
    */
   abstract callTool(
     method: string,
-    params: Record<string, unknown>
+    params: Record<string, unknown>,
+    credentials?: Record<string, string>,
   ): Promise<unknown>;
 
   /**

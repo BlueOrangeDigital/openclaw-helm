@@ -29,7 +29,8 @@ export class GoogleAnalyticsAdapter extends BaseAdapter {
     }
   }
 
-  async callTool(method: string, params: Record<string, unknown>): Promise<unknown> {
+  async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
+    if (credentials) this.credentials = credentials;
     switch (method) {
       case "getPageMetrics":
         return this.getPageMetrics(params.pageUrl as string, params.dateRange as DateRange);
