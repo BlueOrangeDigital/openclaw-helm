@@ -39,6 +39,8 @@
     "@prisma/client": "^6.19.2",
     "@slack/bolt": "^4.6.0",
     "@slack/web-api": "^7.14.1",
+    "bullmq": "^5.70.0",
+    "ioredis": "^5.9.3",
     "next": "^16.1.6",
     "next-auth": "5.0.0-beta.30",
     "react": "^19.2.4",
