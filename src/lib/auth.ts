@@ -13,7 +13,7 @@ declare module "next-auth" {
   }
 }
 
-const ALLOWED_DOMAIN = "@blueorangedigital.com";
+const ALLOWED_DOMAIN = "@blueorange.digital";
 
 /**
  * Check if an email belongs to the allowed domain.
@@ -34,6 +34,21 @@ export const authConfig: NextAuthConfig = {
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      authorization: {
+        params: {
+          scope: [
+            "openid",
+            "email",
+            "profile",
+            "https://www.googleapis.com/auth/drive",
+            "https://www.googleapis.com/auth/documents",
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/analytics.readonly",
+          ].join(" "),
+          access_type: "offline",
+          prompt: "consent",
+        },
+      },
     }),
   ],
   session: {
@@ -64,9 +79,9 @@ export const authConfig: NextAuthConfig = {
       return session;
     },
   },
-  pages: {
-    signIn: "/auth/signin",
-  },
+  // pages: {
+  //   signIn: "/auth/signin",
+  // },
 };
 
 const {

@@ -40,16 +40,16 @@ import {
 } from "./auth";
 
 describe("isAllowedDomain", () => {
-  it("allows @blueorangedigital.com emails", () => {
-    expect(isAllowedDomain("user@blueorangedigital.com")).toBe(true);
+  it("allows @blueorange.digital emails", () => {
+    expect(isAllowedDomain("user@blueorange.digital")).toBe(true);
   });
 
-  it("rejects non-blueorangedigital.com emails", () => {
+  it("rejects non-blueorange.digital emails", () => {
     expect(isAllowedDomain("user@gmail.com")).toBe(false);
   });
 
   it("rejects emails with similar but different domains", () => {
-    expect(isAllowedDomain("user@notblueorangedigital.com")).toBe(false);
+    expect(isAllowedDomain("user@notblueorange.digital")).toBe(false);
   });
 
   it("rejects undefined/null emails", () => {
@@ -68,7 +68,7 @@ describe("getSession", () => {
     const mockSession = {
       user: {
         id: "user_1",
-        email: "admin@blueorangedigital.com",
+        email: "admin@blueorange.digital",
         role: "ADMIN",
       },
     };
@@ -95,7 +95,7 @@ describe("requireAuth", () => {
     const mockSession = {
       user: {
         id: "user_1",
-        email: "admin@blueorangedigital.com",
+        email: "admin@blueorange.digital",
         role: "ADMIN",
       },
     };
@@ -133,7 +133,7 @@ describe("requireRole", () => {
     const mockSession = {
       user: {
         id: "user_1",
-        email: "admin@blueorangedigital.com",
+        email: "admin@blueorange.digital",
         role: "ADMIN",
       },
     };
@@ -147,7 +147,7 @@ describe("requireRole", () => {
     const mockSession = {
       user: {
         id: "user_1",
-        email: "viewer@blueorangedigital.com",
+        email: "viewer@blueorange.digital",
         role: "VIEWER",
       },
     };
@@ -178,13 +178,13 @@ describe("authConfig", () => {
     }
   });
 
-  it("has signIn callback that allows blueorangedigital.com emails", () => {
+  it("has signIn callback that allows blueorange.digital emails", () => {
     const signInCallback = authConfig.callbacks?.signIn;
     expect(signInCallback).toBeDefined();
 
     if (signInCallback) {
       const result = signInCallback({
-        user: { email: "user@blueorangedigital.com" },
+        user: { email: "user@blueorange.digital" },
         account: null,
         profile: undefined,
       } as Parameters<typeof signInCallback>[0]);
