@@ -31,6 +31,7 @@ vi.mock("@/server/db/client", () => ({
       findMany: vi.fn(),
       create: vi.fn(),
       findUnique: vi.fn(),
+      update: vi.fn(),
     },
     workflowTemplate: { update: vi.fn() },
     workflowSkill: { findMany: vi.fn() },
@@ -341,5 +342,129 @@ describe("PATCH /api/agents/[id]", () => {
       params: Promise.resolve({ id: "agent_1" }),
     });
     expect(response.status).toBe(401);
+  });
+});
+
+describe("PATCH /api/agents/[id] — threshold updates", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("accepts costBudget, costWarningThreshold, costPauseThreshold", async () => {
+    mockAuth.mockResolvedValueOnce(adminSession);
+    vi.mocked(prisma.agentInstance.findUnique).mockResolvedValueOnce({
+      ...mockAgent,
+    } as never);
+    vi.mocked(prisma.agentInstance.update).mockResolvedValueOnce({
+      ...mockAgent,
+      costBudget: 25.0,
+      costWarningThreshold: 80,
+      costPauseThreshold: 120,
+    } as never);
+
+    const request = new NextRequest("http://localhost/api/agents/agent_1", {
+      method: "PATCH",
+      body: JSON.stringify({
+        costBudget: 25.0,
+        costWarningThreshold: 80,
+        costPauseThreshold: 120,
+      }),
+      headers: { "Content-Type": "application/json" },
+    });
+
+    const response = await PATCH(request, {
+      params: Promise.resolve({ id: "agent_1" }),
+    });
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.costBudget).toBe(25.0);
+    expect(data.costWarningThreshold).toBe(80);
+    expect(data.costPauseThreshold).toBe(120);
+    expect(vi.mocked(prisma.agentInstance.update)).toHaveBeenCalledWith({
+      where: { id: "agent_1" },
+      data: {
+        costBudget: 25.0,
+        costWarningNotifiedAt: null,
+        costWarningThreshold: 80,
+        costPauseThreshold: 120,
+      },
+    });
+  });
+
+  it("clears costWarningNotifiedAt when costBudget is updated", async () => {
+    mockAuth.mockResolvedValueOnce(adminSession);
+    vi.mocked(prisma.agentInstance.findUnique).mockResolvedValueOnce({
+      ...mockAgent,
+    } as never);
+    vi.mocked(prisma.agentInstance.update).mockResolvedValueOnce({
+      ...mockAgent,
+      costBudget: 50.0,
+      costWarningNotifiedAt: null,
+    } as never);
+
+    const request = new NextRequest("http://localhost/api/agents/agent_1", {
+      method: "PATCH",
+      body: JSON.stringify({ costBudget: 50.0 }),
+      headers: { "Content-Type": "application/json" },
+    });
+
+    const response = await PATCH(request, {
+      params: Promise.resolve({ id: "agent_1" }),
+    });
+    expect(response.status).toBe(200);
+    expect(vi.mocked(prisma.agentInstance.update)).toHaveBeenCalledWith({
+      where: { id: "agent_1" },
+      data: {
+        costBudget: 50.0,
+        costWarningNotifiedAt: null,
+      },
+    });
+  });
+
+  it("rejects invalid threshold values (costWarningThreshold: 0 → 400)", async () => {
+    mockAuth.mockResolvedValueOnce(adminSession);
+
+    const request = new NextRequest("http://localhost/api/agents/agent_1", {
+      method: "PATCH",
+      body: JSON.stringify({ costWarningThreshold: 0 }),
+      headers: { "Content-Type": "application/json" },
+    });
+
+    const response = await PATCH(request, {
+      params: Promise.resolve({ id: "agent_1" }),
+    });
+    expect(response.status).toBe(400);
+    const data = await response.json();
+    expect(data.error).toBe("Validation error");
+  });
+
+  it("allows OWNER to update thresholds on own agent", async () => {
+    mockAuth.mockResolvedValueOnce(ownerSession);
+    vi.mocked(prisma.agentInstance.findUnique).mockResolvedValueOnce({
+      ...mockAgent,
+      persona: { ...mockAgent.persona, ownerUserId: "u2" },
+    } as never);
+    vi.mocked(prisma.agentInstance.update).mockResolvedValueOnce({
+      ...mockAgent,
+      costBudget: 20.0,
+    } as never);
+
+    const request = new NextRequest("http://localhost/api/agents/agent_1", {
+      method: "PATCH",
+      body: JSON.stringify({ costBudget: 20.0 }),
+      headers: { "Content-Type": "application/json" },
+    });
+
+    const response = await PATCH(request, {
+      params: Promise.resolve({ id: "agent_1" }),
+    });
+    expect(response.status).toBe(200);
+    expect(vi.mocked(prisma.agentInstance.update)).toHaveBeenCalledWith({
+      where: { id: "agent_1" },
+      data: {
+        costBudget: 20.0,
+        costWarningNotifiedAt: null,
+      },
+    });
   });
 });
