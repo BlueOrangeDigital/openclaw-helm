@@ -70,35 +70,22 @@ const INTEGRATIONS_CONFIG = [
   },
   {
     name: "claude-code" as const,
-    displayName: "Claude Code",
+    displayName: "Claude (Anthropic API)",
     isGoogleManaged: false,
     fields: [
       {
         key: "serviceApiKey",
-        label: "Service API Key",
-        required: true,
-        type: "password" as const,
-      },
-      {
-        key: "baseUrl",
-        label: "Base URL (HTTPS only)",
+        label: "API Key (optional if ANTHROPIC_API_KEY is set in env)",
         required: false,
-        type: "url" as const,
+        type: "password" as const,
       },
     ],
   },
   {
     name: "web-research" as const,
-    displayName: "Web Research",
+    displayName: "Web Research (Built-in)",
     isGoogleManaged: false,
-    fields: [
-      {
-        key: "apiKey",
-        label: "API Key",
-        required: false,
-        type: "password" as const,
-      },
-    ],
+    fields: [],
   },
 ];
 
@@ -119,6 +106,7 @@ export default async function IntegrationsPage() {
 
   const credMap = new Map(credentials.map((c) => [c.integration, c]));
   const hasGoogleToken = !!googleAccount?.access_token;
+  const hasAnthropicKey = !!process.env.ANTHROPIC_API_KEY;
 
   const integrationStatuses = INTEGRATION_NAMES.map((name) => {
     if ((GOOGLE_INTEGRATIONS as readonly string[]).includes(name)) {
@@ -126,6 +114,25 @@ export default async function IntegrationsPage() {
         name,
         status: hasGoogleToken ? "CONNECTED" : "NOT_CONFIGURED",
         hasCredentials: hasGoogleToken,
+        lastCheckedAt: null as string | null,
+      };
+    }
+    // claude-code uses ANTHROPIC_API_KEY from env as fallback
+    if (name === "claude-code" && hasAnthropicKey) {
+      const cred = credMap.get(name);
+      return {
+        name,
+        status: cred?.status === "FAILED" ? "FAILED" : "CONNECTED",
+        hasCredentials: true,
+        lastCheckedAt: cred?.lastCheckedAt?.toISOString() ?? null,
+      };
+    }
+    // web-research is built into the Anthropic API, always connected
+    if (name === "web-research") {
+      return {
+        name,
+        status: "CONNECTED",
+        hasCredentials: true,
         lastCheckedAt: null as string | null,
       };
     }

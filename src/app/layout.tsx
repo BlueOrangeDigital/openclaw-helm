@@ -1,12 +1,15 @@
-export const metadata = {
-  title: "Agent Orchestration Platform",
-  description: "Blue Orange Digital Agent Management",
+import type { Metadata } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Helm",
+  description: "AI Agent Orchestration Platform",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className="min-h-screen bg-gray-50">{children}</body>
     </html>
   );
 }

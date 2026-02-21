@@ -26,7 +26,25 @@ export class ClaudeRuntime {
     maxIterations = 10,
     userId = "system",
   ): Promise<StageExecutionResult> {
-    const tools = this.toolProvider.getToolsForStage(toolNames);
+    // Separate web-research tools (handled by Anthropic built-in) from adapter tools
+    const adapterToolNames = toolNames.filter((t) => !t.startsWith("web-research."));
+    const needsWebSearch = toolNames.some((t) => t.startsWith("web-research."));
+
+    const adapterTools = this.toolProvider.getToolsForStage(adapterToolNames);
+
+    // Build the tools array for the API call
+    const tools: Anthropic.Tool[] = [
+      ...adapterTools as Anthropic.Tool[],
+    ];
+
+    // Add Anthropic's built-in web_search server tool if any web-research tool is needed
+    if (needsWebSearch) {
+      tools.push({
+        type: "web_search_20250305",
+        name: "web_search",
+      } as unknown as Anthropic.Tool);
+    }
+
     const messages: Anthropic.MessageParam[] = [
       { role: "user", content: userPrompt },
     ];
@@ -38,19 +56,31 @@ export class ClaudeRuntime {
     for (let i = 0; i < maxIterations; i++) {
       const response = await this.client.messages.create({
         model: "claude-sonnet-4-20250514",
-        max_tokens: 4096,
+        max_tokens: 16384,
         system: systemPrompt,
         messages,
-        tools: tools as Anthropic.Tool[],
+        tools,
       });
 
       totalInputTokens += response.usage.input_tokens;
       totalOutputTokens += response.usage.output_tokens;
 
-      // Check if there are tool_use blocks
+      // Check for tool_use blocks (adapter tools that need our handling)
       const toolUseBlocks = response.content.filter(
         (block): block is Anthropic.ToolUseBlock => block.type === "tool_use",
       );
+
+      // Server tool use blocks (web_search) are handled automatically by the API.
+      // We just need to track them for logging.
+      const serverToolBlocks = response.content.filter(
+        (block) => block.type === "server_tool_use",
+      );
+      for (const block of serverToolBlocks) {
+        allToolCalls.push({
+          name: (block as { name: string }).name,
+          input: (block as { input: Record<string, unknown> }).input ?? {},
+        });
+      }
 
       if (toolUseBlocks.length === 0 || response.stop_reason === "end_turn") {
         // Extract text output
@@ -66,7 +96,7 @@ export class ClaudeRuntime {
         };
       }
 
-      // Process tool calls
+      // Process adapter tool calls
       messages.push({ role: "assistant", content: response.content });
 
       const toolResults: Anthropic.ToolResultBlockParam[] = [];

@@ -339,6 +339,8 @@ export const UpdateWorkflowSchema = CreateWorkflowSchema;
 export type UpdateWorkflowInput = z.infer<typeof UpdateWorkflowSchema>;
 ```
 
+**Note on tool validation:** The Zod regex validates `adapter.method` format only. Runtime validation against `MCPRegistry.listAvailable()` is performed in the API route (Task 6), not in the schema — this allows the schema to be used in contexts where the registry is unavailable (e.g., client-side pre-validation).
+
 **Step 4: Run tests to verify they pass**
 
 Run: `pnpm vitest run src/lib/validation.test.ts`
@@ -848,6 +850,32 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, requireRole } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { CreateSkillSchema, SkillCategorySchema } from "@/lib/validation";
+import { createDefaultRegistry } from "@/server/integrations/registry-setup";
+
+const MAX_SKILLS = 100;
+
+/** Validate tool references against MCPRegistry at runtime.
+ *  Checks BOTH that the adapter exists AND the method exists on that adapter. */
+function validateToolsAgainstRegistry(tools: string[]): string[] {
+  const registry = createDefaultRegistry();
+  const adapterNames = registry.listAvailable();
+  const invalid: string[] = [];
+  for (const tool of tools) {
+    const dotIndex = tool.indexOf(".");
+    const adapterName = tool.substring(0, dotIndex);
+    const methodName = tool.substring(dotIndex + 1);
+    if (!adapterNames.includes(adapterName)) {
+      invalid.push(tool);
+      continue;
+    }
+    const adapter = registry.getAdapter(adapterName);
+    const adapterTools = adapter.getAvailableTools();
+    if (!adapterTools.some((t) => t.name === methodName)) {
+      invalid.push(tool);
+    }
+  }
+  return invalid;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -908,6 +936,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Enforce 100-skill global cap
+    const skillCount = await prisma.skill.count({ where: { archived: false } });
+    if (skillCount >= MAX_SKILLS) {
+      return NextResponse.json(
+        { error: `Maximum of ${MAX_SKILLS} skills reached. Archive unused skills first.` },
+        { status: 409 },
+      );
+    }
+
+    // Validate tool references against MCPRegistry
+    const invalidTools = validateToolsAgainstRegistry(parsed.data.tools);
+    if (invalidTools.length > 0) {
+      return NextResponse.json(
+        { error: "Invalid tool references", invalidTools },
+        { status: 400 },
+      );
+    }
+
     const skill = await prisma.skill.create({
       data: {
         ...parsed.data,
@@ -937,6 +983,83 @@ export async function POST(request: NextRequest) {
 }
 ```
 
+**Additional tests for MCPRegistry validation and skill cap** (add to `route.test.ts`):
+
+```typescript
+vi.mock("@/server/integrations/registry-setup", () => ({
+  createDefaultRegistry: () => ({
+    listAvailable: () => ["web-research", "apollo", "slack"],
+    getAdapter: (name: string) => ({
+      getAvailableTools: () =>
+        name === "web-research"
+          ? [{ name: "search", description: "Search" }]
+          : name === "apollo"
+            ? [{ name: "searchPeople", description: "Search people" }]
+            : [{ name: "postMessage", description: "Post message" }],
+    }),
+  }),
+}));
+
+it("rejects tools with nonexistent adapter", async () => {
+  vi.mocked(requireRole).mockResolvedValue({ user: { id: "u1", role: "ADMIN" } } as never);
+
+  const req = new NextRequest("http://localhost:3000/api/skills", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Bad Skill",
+      description: "desc",
+      category: "RESEARCH",
+      tools: ["nonexistent.method"],
+      promptTemplate: "prompt",
+    }),
+  });
+  const res = await POST(req);
+
+  expect(res.status).toBe(400);
+  const body = await res.json();
+  expect(body.invalidTools).toContain("nonexistent.method");
+});
+
+it("rejects tools with nonexistent method on valid adapter", async () => {
+  vi.mocked(requireRole).mockResolvedValue({ user: { id: "u1", role: "ADMIN" } } as never);
+
+  const req = new NextRequest("http://localhost:3000/api/skills", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Bad Method Skill",
+      description: "desc",
+      category: "RESEARCH",
+      tools: ["slack.nonexistentMethod"],
+      promptTemplate: "prompt",
+    }),
+  });
+  const res = await POST(req);
+
+  expect(res.status).toBe(400);
+  const body = await res.json();
+  expect(body.invalidTools).toContain("slack.nonexistentMethod");
+});
+
+it("rejects skill creation when 100-skill cap reached", async () => {
+  vi.mocked(requireRole).mockResolvedValue({ user: { id: "u1", role: "ADMIN" } } as never);
+  vi.mocked(prisma.skill.count).mockResolvedValue(100);
+
+  const req = new NextRequest("http://localhost:3000/api/skills", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "101st Skill",
+      description: "desc",
+      category: "RESEARCH",
+      tools: ["web-research.search"],
+      promptTemplate: "prompt",
+    }),
+  });
+  const res = await POST(req);
+
+  expect(res.status).toBe(409);
+});
+```
+
 **Step 4: Run tests**
 
 Run: `pnpm vitest run src/app/api/skills/route.test.ts`
@@ -964,6 +1087,131 @@ git commit -m "feat: add Skills CRUD API routes with audit logging"
 
 ---
 
+### Task 6b: Add adapter tools API endpoint
+
+**Files:**
+- Create: `src/app/api/tools/route.ts`
+- Create: `src/app/api/tools/route.test.ts`
+
+This endpoint provides the list of available tools from the MCPRegistry for the SkillForm multi-select.
+
+**Step 1: Write failing tests**
+
+Create `src/app/api/tools/route.test.ts`:
+
+```typescript
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+vi.mock("@/lib/auth", () => ({
+  requireRole: vi.fn(),
+}));
+
+vi.mock("@/server/integrations/registry-setup", () => ({
+  createDefaultRegistry: () => ({
+    listAvailable: () => ["slack", "apollo", "web-research"],
+    getAdapter: (name: string) => ({
+      getAvailableTools: () =>
+        name === "slack"
+          ? [{ name: "postMessage", description: "Post a message" }]
+          : name === "apollo"
+            ? [{ name: "searchPeople", description: "Search people" }]
+            : [{ name: "search", description: "Web search" }],
+    }),
+  }),
+}));
+
+import { GET } from "./route";
+import { requireRole } from "@/lib/auth";
+import { NextRequest } from "next/server";
+
+describe("GET /api/tools", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("returns available tools for admin", async () => {
+    vi.mocked(requireRole).mockResolvedValue({ user: { id: "u1", role: "ADMIN" } } as never);
+
+    const req = new NextRequest("http://localhost:3000/api/tools");
+    const res = await GET(req);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.tools).toContainEqual({ ref: "slack.postMessage", description: "Post a message", adapter: "slack" });
+  });
+});
+```
+
+**Step 2: Run tests to verify they fail**
+
+Run: `pnpm vitest run src/app/api/tools/route.test.ts`
+Expected: FAIL — module not found
+
+**Step 3: Implement GET /api/tools**
+
+Create `src/app/api/tools/route.ts`:
+
+```typescript
+import { NextRequest, NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
+import { createDefaultRegistry } from "@/server/integrations/registry-setup";
+
+export async function GET(_request: NextRequest) {
+  try {
+    await requireRole("ADMIN");
+    const registry = createDefaultRegistry();
+    const adapterNames = registry.listAvailable();
+
+    const tools = adapterNames.flatMap((adapterName) => {
+      const adapter = registry.getAdapter(adapterName);
+      return adapter.getAvailableTools().map((tool) => ({
+        ref: `${adapterName}.${tool.name}`,
+        description: tool.description,
+        adapter: adapterName,
+      }));
+    });
+
+    return NextResponse.json({ tools });
+  } catch (error) {
+    if (error instanceof Error && "status" in error) {
+      return NextResponse.json({ error: error.message }, { status: (error as { status: number }).status });
+    }
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
+```
+
+**Step 4: Run tests to verify they pass**
+
+Run: `pnpm vitest run src/app/api/tools/route.test.ts`
+Expected: All pass
+
+**Step 5: Add middleware auth protection for /api/tools**
+
+Add to `src/middleware.ts` (after the /api/skills block):
+
+```typescript
+  if (pathname.startsWith("/api/tools")) {
+    if (!req.auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+```
+
+Add corresponding tests to `src/middleware.test.ts`.
+
+**Step 6: Run full test suite**
+
+Run: `pnpm vitest run`
+Expected: All pass
+
+**Step 7: Commit**
+
+```bash
+git add src/app/api/tools/ src/middleware.ts src/middleware.test.ts
+git commit -m "feat: add GET /api/tools endpoint for adapter tool discovery"
+```
+
+---
+
 ### Task 7: Build Workflows API routes
 
 **Files:**
@@ -972,25 +1220,101 @@ git commit -m "feat: add Skills CRUD API routes with audit logging"
 - Create: `src/app/api/workflows/[id]/route.ts`
 - Create: `src/app/api/workflows/[id]/route.test.ts`
 
-**Step 1: Write tests and implement following the Skills pattern**
+**Step 1: Write failing tests for GET/POST /api/workflows**
+
+Create `src/app/api/workflows/route.test.ts` with mocks for prisma, auth, and WorkflowDefinitionResolver. Test:
+
+- `GET /api/workflows` returns `{ data, total }` with skill count per workflow
+- `POST /api/workflows` creates WorkflowTemplate + WorkflowSkill records in a transaction
+- `POST` validates all skillIds exist (returns 400 if not)
+- `POST` validates rejectToSkillId references a skill in the same workflow (returns 400 if not)
+- `POST` rejects with 400 for invalid input
+- `POST` creates audit log entry
+
+**Step 2: Run tests to verify they fail**
+
+Run: `pnpm vitest run src/app/api/workflows/route.test.ts`
+Expected: FAIL — module not found
+
+**Step 3: Implement GET/POST /api/workflows**
 
 Key behaviors:
 
 - `GET /api/workflows` — list workflow templates with skill count. Returns `{ data, total }`.
-- `POST /api/workflows` — admin-only. Accepts `CreateWorkflowSchema`. Creates WorkflowTemplate + WorkflowSkill records in a transaction. Validates all skillIds exist. Validates rejectToSkillId references a skill in the same workflow. Runs resolver to snapshot `stageDefinitions`. Audit logs.
-- `GET /api/workflows/[id]` — returns workflow with skills in order (include workflowSkills with skill relation).
-- `PUT /api/workflows/[id]` — admin-only. Rejects if any agent instance is RUNNING/BLOCKED on this workflow. Replaces WorkflowSkill records (delete all + create new in transaction). Re-snapshots `stageDefinitions`. Audit logs.
+- `POST /api/workflows` — admin-only. Accepts `CreateWorkflowSchema`. Creates WorkflowTemplate + WorkflowSkill records in a transaction. Validates all skillIds exist. Validates rejectToSkillId references a skill in the same workflow. Does **NOT** snapshot `stageDefinitions` here — snapshotting happens at agent launch (Task 7b). Audit logs.
 
-**Step 2: Run full test suite**
+**Step 4: Run tests to verify they pass**
+
+Run: `pnpm vitest run src/app/api/workflows/route.test.ts`
+Expected: All pass
+
+**Step 5: Write failing tests for GET/PUT /api/workflows/[id]**
+
+Create `src/app/api/workflows/[id]/route.test.ts`. Test:
+
+- `GET /api/workflows/[id]` returns workflow with skills in order (include workflowSkills with skill relation)
+- `PUT /api/workflows/[id]` replaces WorkflowSkill records (delete all + create new in transaction)
+- `PUT` rejects if any agent instance is RUNNING/BLOCKED on this workflow (409)
+- `PUT` creates audit log entry
+
+**Step 6: Run tests to verify they fail**
+
+Run: `pnpm vitest run src/app/api/workflows/[id]/route.test.ts`
+Expected: FAIL
+
+**Step 7: Implement GET/PUT /api/workflows/[id]**
+
+- `GET /api/workflows/[id]` — returns workflow with skills in order (include workflowSkills with skill relation).
+- `PUT /api/workflows/[id]` — admin-only. Rejects if any agent instance is RUNNING/BLOCKED on this workflow. Replaces WorkflowSkill records (delete all + create new in transaction). Does **NOT** re-snapshot — snapshot is at agent launch. Audit logs.
+
+**Step 8: Run full test suite**
 
 Run: `pnpm vitest run`
 Expected: All pass
 
-**Step 3: Commit**
+**Step 9: Commit**
 
 ```bash
 git add src/app/api/workflows/
 git commit -m "feat: add Workflows CRUD API routes with skill composition"
+```
+
+---
+
+### Task 7b: Add snapshot-on-launch to AgentInstance creation
+
+**Files:**
+- Modify: `src/server/services/workflow-engine.ts` (or wherever AgentInstance is created)
+- Add test: `src/server/services/workflow-engine.test.ts`
+
+**Step 1: Write failing test**
+
+Test that when an AgentInstance is created (via the workflow engine or API), the `WorkflowDefinitionResolver` is called and the resolved `StageDefinition[]` is written to the AgentInstance's `stageDefinitions` column (or the WorkflowTemplate's `stageDefinitions` is updated as a snapshot cache).
+
+**Step 2: Run test to verify it fails**
+
+Run: `pnpm vitest run src/server/services/workflow-engine.test.ts`
+Expected: FAIL
+
+**Step 3: Implement snapshot-on-launch**
+
+In the AgentInstance creation flow:
+1. Import `WorkflowDefinitionResolver`
+2. Before creating the AgentInstance, call `resolver.resolve(workflowTemplateId)`
+3. Store the resolved `StageDefinition[]` in the AgentInstance's existing `stageDefinitions` JSON field (or write to WorkflowTemplate's `stageDefinitions` as snapshot cache)
+
+This ensures editing a Skill after launch does not affect running agents.
+
+**Step 4: Run test to verify it passes**
+
+Run: `pnpm vitest run src/server/services/workflow-engine.test.ts`
+Expected: All pass
+
+**Step 5: Commit**
+
+```bash
+git add src/server/services/workflow-engine.ts src/server/services/workflow-engine.test.ts
+git commit -m "feat: snapshot resolved stages on AgentInstance launch"
 ```
 
 ---
@@ -1171,20 +1495,31 @@ Create `src/components/skill-form.tsx` as a `"use client"` component:
 - Monitoring config: optional text input or structured fields
 - Submit button with loading state
 
-**Step 3: Create page**
+**Step 3: Create new skill page**
 
-Create `src/app/dashboard/skills/new/page.tsx` wrapping SkillForm.
+Create `src/app/dashboard/skills/new/page.tsx` wrapping SkillForm. Fetches available tools from `GET /api/tools`.
 
-**Step 4: Run tests**
+**Step 4: Create edit skill page**
 
-Run: `pnpm vitest run src/components/skill-form.test.tsx`
+Create `src/app/dashboard/skills/[id]/edit/page.tsx`:
+- Server component that fetches skill detail from DB by ID
+- Fetches available tools from `GET /api/tools`
+- Passes both as props to SkillForm in edit mode
+
+Create `src/app/dashboard/skills/[id]/edit/page.test.tsx`:
+- Tests that edit form is pre-populated with skill data
+- Tests that form submits PUT to `/api/skills/[id]`
+
+**Step 5: Run tests**
+
+Run: `pnpm vitest run src/components/skill-form.test.tsx src/app/dashboard/skills/`
 Expected: All pass
 
-**Step 5: Commit**
+**Step 6: Commit**
 
 ```bash
-git add src/components/skill-form.tsx src/components/skill-form.test.tsx src/app/dashboard/skills/new/
-git commit -m "feat: add Skill create/edit form"
+git add src/components/skill-form.tsx src/components/skill-form.test.tsx src/app/dashboard/skills/
+git commit -m "feat: add Skill create/edit form and edit page"
 ```
 
 ---
@@ -1195,7 +1530,7 @@ git commit -m "feat: add Skill create/edit form"
 - Create: `src/app/dashboard/workflows/page.tsx`
 - Create: `src/app/dashboard/workflows/page.test.tsx`
 
-**Step 1: Write tests**
+**Step 1: Write failing tests**
 
 Create `src/app/dashboard/workflows/page.test.tsx` with `// @vitest-environment jsdom`:
 
@@ -1203,12 +1538,23 @@ Test that:
 - Renders workflow table with name, skill count, version, creator
 - Admin sees "Create Workflow" button
 - Empty state when no workflows
+- Each row links to workflow detail/edit
 
-**Step 2: Implement page**
+**Step 2: Run tests to verify they fail**
+
+Run: `pnpm vitest run src/app/dashboard/workflows/page.test.tsx`
+Expected: FAIL — module not found
+
+**Step 3: Implement page**
 
 Server component fetching from DB. Table layout with columns: Name, Skills, Version, Created By.
 
-**Step 3: Run tests and commit**
+**Step 4: Run tests to verify they pass**
+
+Run: `pnpm vitest run src/app/dashboard/workflows/page.test.tsx`
+Expected: All pass
+
+**Step 5: Commit**
 
 ```bash
 git add src/app/dashboard/workflows/
@@ -1217,10 +1563,12 @@ git commit -m "feat: add Workflow list page"
 
 ---
 
-### Task 14: Build Workflow builder page
+### Task 14: Build Workflow builder page (new + edit)
 
 **Files:**
 - Create: `src/app/dashboard/workflows/new/page.tsx`
+- Create: `src/app/dashboard/workflows/[id]/edit/page.tsx`
+- Create: `src/app/dashboard/workflows/[id]/edit/page.test.tsx`
 - Create: `src/components/workflow-builder.tsx`
 - Create: `src/components/workflow-builder.test.tsx`
 
@@ -1247,22 +1595,33 @@ Create `src/components/workflow-builder.tsx` as a `"use client"` component:
 - Each pipeline item expandable for approval override config
 - Save handler: construct `CreateWorkflowSchema` payload, POST/PUT
 
-**Step 3: Create page**
+**Step 3: Create new workflow page**
 
 Create `src/app/dashboard/workflows/new/page.tsx`:
 - Server component that fetches skills
 - Passes to WorkflowBuilder client component
 
-**Step 4: Run tests**
+**Step 4: Create edit workflow page**
 
-Run: `pnpm vitest run src/components/workflow-builder.test.tsx`
+Create `src/app/dashboard/workflows/[id]/edit/page.tsx`:
+- Server component that fetches existing workflow (with WorkflowSkills in order) + all available skills
+- Passes both as props to WorkflowBuilder in edit mode (sets `existingWorkflow`)
+- WorkflowBuilder pre-populates the pipeline from the existing workflow's skills
+
+Create `src/app/dashboard/workflows/[id]/edit/page.test.tsx`:
+- Tests that builder loads with existing pipeline pre-populated
+- Tests that save submits PUT to `/api/workflows/[id]`
+
+**Step 5: Run tests**
+
+Run: `pnpm vitest run src/components/workflow-builder.test.tsx src/app/dashboard/workflows/`
 Expected: All pass
 
-**Step 5: Commit**
+**Step 6: Commit**
 
 ```bash
-git add src/components/workflow-builder.tsx src/components/workflow-builder.test.tsx src/app/dashboard/workflows/new/
-git commit -m "feat: add Workflow builder with skill composition"
+git add src/components/workflow-builder.tsx src/components/workflow-builder.test.tsx src/app/dashboard/workflows/
+git commit -m "feat: add Workflow builder with skill composition (new + edit)"
 ```
 
 ---
@@ -1317,5 +1676,7 @@ Expected: Success
 1. Start dev server: `pnpm dev`
 2. Navigate to `/dashboard/skills` — should show 8 seeded skills
 3. Navigate to `/dashboard/workflows` — should show ABM BDR workflow
-4. Click "Create Skill" (as admin) — form should render
-5. Click "Create Workflow" — builder should show skill catalog on left
+4. Click "Create Skill" (as admin) — form should render with tools multi-select from adapter registry
+5. Click "Edit" on a skill — edit form should pre-populate with skill data
+6. Click "Create Workflow" — builder should show skill catalog on left
+7. Click "Edit" on the ABM BDR workflow — builder should show existing pipeline pre-populated

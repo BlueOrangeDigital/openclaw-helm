@@ -1,5 +1,15 @@
 import { PrismaClient } from "@prisma/client";
 import { WorkflowDefinitionResolver } from "../src/server/services/workflow-definition-resolver";
+import {
+  CAMPAIGN_STRATEGY_PROMPT,
+  ICP_RESEARCH_PROMPT,
+  ASSET_CREATION_PROMPT,
+  LANDING_PAGE_DEPLOY_PROMPT,
+  HUBSPOT_LOAD_PROMPT,
+  SEQUENCE_COPY_PROMPT,
+  CAMPAIGN_LAUNCH_PROMPT,
+  MONITORING_PROMPT,
+} from "./skill-prompts";
 
 const prisma = new PrismaClient();
 
@@ -27,70 +37,71 @@ async function main() {
   });
 
   // Create 8 Skills — one per ABM BDR stage
+  // Rich prompt templates are in ./skill-prompts.ts
   const skillData = [
     {
       name: "campaign_strategy",
-      description: "Research target market and generate comprehensive campaign strategy document",
+      description: "Research target market and generate comprehensive campaign strategy document with audience segments, channel mix, budget allocation, and success metrics",
       category: "RESEARCH" as const,
       tools: ["web-research.search", "google.createDoc", "google.shareDoc"],
-      promptTemplate: "Research the target market and generate a comprehensive campaign strategy document.",
+      promptTemplate: CAMPAIGN_STRATEGY_PROMPT,
       approvalDefault: { type: "COLLABORATIVE", approverRoles: ["OWNER"] },
     },
     {
       name: "icp_research",
-      description: "Research and identify Ideal Customer Profile targets using Apollo",
+      description: "Score and rank prospects using Direct Sales ICP (9 weighted criteria, 100%) or PE Channel Partner ICP (9 weighted criteria, max 180) with documented evidence per score",
       category: "RESEARCH" as const,
       tools: ["apollo.searchPeople", "apollo.enrichCompany", "web-research.search", "google.createSheet"],
-      promptTemplate: "Research and identify Ideal Customer Profile targets using Apollo data.",
+      promptTemplate: ICP_RESEARCH_PROMPT,
       approvalDefault: { type: "BINARY", approverRoles: ["OWNER"] },
     },
     {
       name: "asset_creation",
-      description: "Generate campaign assets — email templates, landing page copy, ad copy, social posts",
+      description: "Generate campaign assets in BOD voice: email templates (3 variants x 2 audiences), landing page copy, LinkedIn ads, and social posts",
       category: "CONTENT" as const,
-      tools: ["claude-code.generateAsset", "google.createDoc"],
-      promptTemplate: "Generate campaign assets including email templates, landing page copy, ad copy, and social posts.",
+      tools: ["web-research.search", "claude-code.generateAsset", "google.createDoc"],
+      promptTemplate: ASSET_CREATION_PROMPT,
       approvalDefault: { type: "COLLABORATIVE", approverRoles: ["OWNER"] },
     },
     {
       name: "landing_page_deploy",
-      description: "Deploy landing page to CMS with generated content and styling",
+      description: "Produce deployment-ready landing page spec with copy, page structure, GA4 event tracking, UTM parameters, A/B test plan, and QA checklist",
       category: "CONTENT" as const,
-      tools: ["claude-code.deployLandingPage"],
-      promptTemplate: "Deploy the landing page to CMS with the generated content and styling.",
+      tools: ["claude-code.deployLandingPage", "google-analytics.getPageMetrics"],
+      promptTemplate: LANDING_PAGE_DEPLOY_PROMPT,
       approvalDefault: { type: "BINARY", approverRoles: ["OWNER", "ADMIN"] },
     },
     {
       name: "hubspot_load",
-      description: "Load ICP contacts into HubSpot, create companies and deals",
+      description: "Load ICP contacts into HubSpot with deduplication, company-contact association, deal creation, and custom property mapping (icp_score, icp_tier, campaign_source)",
       category: "CRM" as const,
-      tools: ["hubspot.createContact", "hubspot.createCompany", "hubspot.createDeal", "apollo.createContact"],
-      promptTemplate: "Load ICP contacts into HubSpot, creating companies and deals as needed.",
+      tools: ["hubspot.createContact", "hubspot.createCompany", "hubspot.createDeal", "apollo.createContact", "apollo.enrichCompany"],
+      promptTemplate: HUBSPOT_LOAD_PROMPT,
       approvalDefault: { type: "BINARY", approverRoles: ["OWNER"] },
     },
     {
       name: "sequence_copy",
-      description: "Generate personalized outreach sequences and enroll contacts",
+      description: "Generate personalized 5-touch outreach sequences (Day 1/3/7/14/21) with BOD voice rules, per-contact personalization, and audience adaptation",
       category: "OUTREACH" as const,
-      tools: ["hubspot.enrollInSequence", "claude-code.generateAsset", "google.createDoc"],
-      promptTemplate: "Generate personalized outreach sequences and enroll contacts.",
+      tools: ["web-research.search", "apollo.searchPeople", "hubspot.enrollInSequence", "claude-code.generateAsset", "google.createDoc"],
+      promptTemplate: SEQUENCE_COPY_PROMPT,
       approvalDefault: { type: "COLLABORATIVE", approverRoles: ["OWNER"] },
     },
     {
       name: "campaign_launch",
-      description: "Final pre-launch checklist and campaign activation",
+      description: "Run 10-item pre-launch checklist, verify tracking and sequences, activate campaign, notify team, and create monitoring tasks",
       category: "OUTREACH" as const,
-      tools: ["hubspot.enrollInSequence", "slack.postMessage", "asana.createTask"],
-      promptTemplate: "Execute the final pre-launch checklist and activate the campaign.",
+      tools: ["hubspot.enrollInSequence", "slack.postMessage", "asana.createTask", "google-analytics.getPageMetrics"],
+      promptTemplate: CAMPAIGN_LAUNCH_PROMPT,
       approvalDefault: { type: "BINARY", approverRoles: ["OWNER", "ADMIN"] },
     },
     {
       name: "monitoring",
-      description: "Monitor campaign metrics, track engagement, and alert on threshold breaches",
+      description: "Track campaign metrics across GA4 and HubSpot, calculate CPL/ROI, compare against thresholds, identify trends, and alert on breaches",
       category: "MONITORING" as const,
       tools: ["hubspot.getEngagementMetrics", "google-analytics.getPageMetrics", "google-analytics.getCampaignMetrics", "slack.postMessage"],
-      promptTemplate: "Monitor campaign metrics, track engagement, and alert on threshold breaches.",
-      monitoringConfig: "daily_metrics_check",
+      promptTemplate: MONITORING_PROMPT,
+      monitoringConfig: { intervalMinutes: 1440, checkType: "daily_metrics_check" },
     },
   ];
 

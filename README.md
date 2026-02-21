@@ -1,0 +1,548 @@
+# Helm
+
+AI Agent Orchestration Platform for automating multi-stage business workflows with human-in-the-loop approval gates.
+
+Helm lets you define **personas** (AI agent identities), compose **skills** into **workflows** (ordered sequences of stages), and launch **agent instances** that execute those workflows autonomously — pausing for human approval when configured, tracking costs, and reporting results via Slack.
+
+---
+
+## Table of Contents
+
+- [Architecture Overview](#architecture-overview)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [Database Schema](#database-schema)
+- [Core Concepts](#core-concepts)
+- [Agent Execution Pipeline](#agent-execution-pipeline)
+- [Integrations](#integrations)
+- [API Reference](#api-reference)
+- [Dashboard](#dashboard)
+- [Testing](#testing)
+- [Deployment](#deployment)
+
+---
+
+## Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    Next.js App (16)                      │
+│  ┌──────────────┐  ┌──────────────┐  ┌───────────────┐  │
+│  │  Dashboard UI │  │  API Routes  │  │  Auth (NextAuth)│ │
+│  │  (React 19)   │  │  (REST)      │  │  Google SSO    │ │
+│  └──────┬───────┘  └──────┬───────┘  └───────────────┘  │
+│         │                 │                              │
+│  ┌──────┴─────────────────┴──────────────────────────┐  │
+│  │              Service Layer                         │  │
+│  │  AgentExecutor · WorkflowEngine · ApprovalService  │  │
+│  │  CostTracking · Notifications · CrashRecovery     │  │
+│  └──────────────────────┬────────────────────────────┘  │
+│                         │                                │
+│  ┌──────────────────────┴────────────────────────────┐  │
+│  │            Claude Runtime (Anthropic SDK)          │  │
+│  │  Tool calls ──► ToolProvider ──► MCP Registry     │  │
+│  │  Built-in web search (web_search_20250305)        │  │
+│  └──────────────────────┬────────────────────────────┘  │
+│                         │                                │
+│  ┌──────────────────────┴────────────────────────────┐  │
+│  │           Integration Adapters                     │  │
+│  │  Slack · Apollo · HubSpot · Asana · Google · GA   │  │
+│  └───────────────────────────────────────────────────┘  │
+│                                                         │
+│  ┌─────────────┐  ┌──────────────┐  ┌───────────────┐  │
+│  │  PostgreSQL  │  │    Redis     │  │  BullMQ       │  │
+│  │  (Prisma)    │  │  (ioredis)   │  │  (Polling)    │  │
+│  └─────────────┘  └──────────────┘  └───────────────┘  │
+└─────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| Frontend | Next.js 16, React 19, Tailwind CSS 4 | Full-stack framework and UI |
+| Backend | Next.js API Routes, TypeScript 5.9 | REST API endpoints |
+| Database | PostgreSQL 16, Prisma 6 | Persistence and ORM |
+| Queue | BullMQ, Redis 7 | Background job scheduling |
+| Auth | NextAuth 5 (beta), Google OAuth | Authentication and RBAC |
+| AI | Anthropic SDK 0.78 (Claude Sonnet 4) | LLM orchestration with tool use |
+| Integrations | Slack, Apollo, HubSpot, Asana, Google Workspace, Google Analytics | External tool adapters |
+| Validation | Zod 4 | Runtime schema validation |
+| Testing | Vitest 4 | Unit and integration tests |
+| Infrastructure | Docker, AWS CDK | Containerization and IaC |
+
+---
+
+## Project Structure
+
+```
+src/
+├── app/
+│   ├── api/                          # REST API routes
+│   │   ├── agents/                   # Agent CRUD and state management
+│   │   ├── workflows/                # Workflow template management
+│   │   ├── skills/                   # Skill marketplace CRUD
+│   │   ├── personas/                 # Persona management
+│   │   ├── approvals/                # Approval request handling
+│   │   ├── integrations/             # Credential storage and health checks
+│   │   ├── tools/                    # Available tool listing
+│   │   ├── audit/                    # Audit log retrieval
+│   │   ├── events/                   # Event stream (webhook-compatible)
+│   │   ├── webhooks/slack/           # Slack interaction handler
+│   │   └── auth/[...nextauth]/       # NextAuth handlers
+│   └── dashboard/                    # UI pages
+│       ├── agents/                   # Agent list, create, detail/control
+│       ├── workflows/                # Workflow list, create, edit
+│       ├── skills/                   # Skill marketplace, create, edit
+│       ├── personas/                 # Persona list, create, detail
+│       ├── approvals/                # Approval queue
+│       ├── integrations/             # Integration credential management
+│       └── audit/                    # Audit log viewer
+├── server/
+│   ├── agents/                       # Claude execution engine
+│   │   ├── claude-runtime.ts         # Anthropic API orchestration loop
+│   │   └── tool-provider.ts          # Tool resolution and dispatch
+│   ├── integrations/                 # Adapter implementations
+│   │   ├── base-adapter.ts           # Abstract adapter interface
+│   │   ├── mcp-registry.ts           # Adapter registry
+│   │   ├── credential-store.ts       # AES-256-GCM credential encryption
+│   │   ├── registry-setup.ts         # Bootstrap all adapters
+│   │   ├── slack/                    # Slack (postMessage, threads, interactive)
+│   │   ├── apollo/                   # Apollo (search, enrich, sequences)
+│   │   ├── hubspot/                  # HubSpot (contacts, companies, deals)
+│   │   ├── asana/                    # Asana (tasks, projects)
+│   │   ├── google/                   # Google Workspace (Drive, Docs, Sheets)
+│   │   ├── google-analytics/         # Google Analytics data
+│   │   ├── claude-code/              # Claude API health validation
+│   │   └── web-research/             # Built-in web search (Anthropic server tool)
+│   ├── services/                     # Business logic
+│   │   ├── agent-executor.ts         # Stage execution orchestrator
+│   │   ├── agent-lifecycle.ts        # State machine with valid transitions
+│   │   ├── workflow-engine.ts        # Stage evaluation and transitions
+│   │   ├── workflow-definition-resolver.ts  # Skill-to-stage compilation
+│   │   ├── approval.ts              # Approval gates with escalation
+│   │   ├── cost-tracking.ts         # Budget enforcement with Slack alerts
+│   │   ├── polling-engine.ts        # BullMQ recurring job scheduler
+│   │   ├── notification-service.ts  # Slack notifications (Block Kit)
+│   │   ├── crash-recovery.ts        # Stalled agent detection and recovery
+│   │   ├── audit-log.ts             # Complete action audit trail
+│   │   ├── knowledge-base.ts        # Persona knowledge management
+│   │   ├── event-emitter.ts         # Agent event broadcasting
+│   │   └── persona.ts               # Persona CRUD
+│   └── db/
+│       └── client.ts                 # Prisma singleton
+├── components/                       # React UI components
+├── lib/
+│   ├── auth.ts                       # NextAuth config (Google SSO, RBAC)
+│   └── validation.ts                 # Zod schemas for all entities
+├── types/
+│   └── workflow.ts                   # StageDefinition, WorkflowDefinition
+└── hooks/                            # Custom React hooks
+
+prisma/
+├── schema.prisma                     # Database models and enums
+├── migrations/                       # Database version control
+├── seed.ts                           # Seed data (8 ABM/BDR skills)
+└── skill-prompts.ts                  # Rich prompt templates for seeded skills
+
+infra/                                # AWS CDK infrastructure (optional)
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 22+
+- pnpm 10+
+- Docker and Docker Compose (for PostgreSQL and Redis)
+
+### 1. Clone and install
+
+```bash
+git clone https://github.com/BlueOrangeDigital/helm.git
+cd helm
+pnpm install
+```
+
+### 2. Start infrastructure
+
+```bash
+docker compose up -d
+```
+
+This starts PostgreSQL 16 on port 5432 and Redis 7 on port 6379.
+
+### 3. Configure environment
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and fill in required values:
+
+```env
+DATABASE_URL="postgresql://helm:helm_dev@localhost:5432/helm_dev"
+REDIS_URL="redis://localhost:6379"
+NEXTAUTH_SECRET=""          # Generate: openssl rand -hex 32
+NEXTAUTH_URL="http://localhost:3000"
+CREDENTIAL_ENCRYPTION_KEY="" # Generate: openssl rand -hex 32
+```
+
+See [Environment Variables](#environment-variables) for all options.
+
+### 4. Set up the database
+
+```bash
+pnpm db:generate    # Generate Prisma client
+pnpm db:push        # Sync schema to database
+pnpm db:seed        # Load default skills
+```
+
+### 5. Start the dev server
+
+```bash
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+---
+
+## Environment Variables
+
+### Required
+
+| Variable | Description |
+|----------|-------------|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` | Redis connection string |
+| `NEXTAUTH_SECRET` | JWT signing key (32-char hex) |
+| `NEXTAUTH_URL` | App base URL for auth callbacks |
+| `CREDENTIAL_ENCRYPTION_KEY` | AES-256 key for encrypting integration credentials (32-byte hex) |
+
+### Authentication (Google SSO)
+
+| Variable | Description |
+|----------|-------------|
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
+
+Authentication is restricted to `@blueorange.digital` email addresses. Google OAuth scopes include Drive, Docs, Sheets, and Analytics for deep Google Workspace integration.
+
+### AI / Claude
+
+| Variable | Description |
+|----------|-------------|
+| `ANTHROPIC_API_KEY` | Anthropic API key for Claude. Used by the agent runtime and as a fallback for the Claude integration. |
+
+### Optional
+
+| Variable | Description |
+|----------|-------------|
+| `HELM_API_URL` | Production API base URL (default: `https://helm.blueorange.dev`) |
+
+---
+
+## Database Schema
+
+The database uses PostgreSQL with Prisma ORM. Key models:
+
+### Core Models
+
+| Model | Purpose |
+|-------|---------|
+| `User` | Authenticated users with roles (ADMIN, OWNER, VIEWER) |
+| `Persona` | AI agent identities with personality configs and Slack channels |
+| `Skill` | Reusable capabilities (prompt templates + tool references) |
+| `WorkflowTemplate` | Ordered sequences of skills forming multi-stage workflows |
+| `WorkflowSkill` | Join table linking skills to workflows with position and rejection routing |
+| `AgentInstance` | Running agent with state machine, budget, and polling config |
+
+### Supporting Models
+
+| Model | Purpose |
+|-------|---------|
+| `ApprovalRequest` | Human-in-the-loop gates (BINARY, SELECTION, COLLABORATIVE) |
+| `IntegrationCredential` | AES-256-GCM encrypted credentials per user per integration |
+| `AuditLog` | Complete action trail (USER, AGENT, SYSTEM actors) |
+| `SharedState` | Cross-agent state sharing with TTL |
+| `KnowledgeDocument` | Persona knowledge base with approval workflow |
+
+### Agent State Machine
+
+```
+CREATED ──► RUNNING ──► COMPLETED
+                │
+                ├──► BLOCKED (awaiting approval) ──► RUNNING
+                ├──► PAUSED (manual or budget) ──► RUNNING
+                ├──► FAILED
+                └──► ARCHIVED
+```
+
+---
+
+## Core Concepts
+
+### Personas
+
+A persona is an AI agent identity. It has a name, personality configuration, optional Slack channel for notifications, and a default workflow. A user can own multiple personas.
+
+### Skills
+
+Skills are the building blocks of workflows. Each skill defines:
+- **Tools**: References to integration adapter methods (e.g., `apollo.searchPeople`, `slack.postMessage`)
+- **Prompt template**: The system prompt sent to Claude when executing this skill as a workflow stage
+- **Category**: RESEARCH, OUTREACH, CONTENT, CRM, ANALYTICS, MONITORING, or OTHER
+- **Approval config**: Optional gate requiring human approval before proceeding
+- **Monitoring config**: Optional recurring check configuration
+
+The platform ships with 8 pre-built ABM/BDR skills for account-based marketing campaigns.
+
+### Workflows
+
+Workflows are ordered sequences of skills that define a multi-stage execution plan. When a workflow is assigned to an agent, the `WorkflowDefinitionResolver` compiles the skills into `StageDefinition` objects at launch time (snapshot-on-launch pattern). Each stage includes:
+- System prompt from the skill
+- Tool definitions resolved from the skill's tool references
+- Approval gate configuration
+- Rejection routing (which stage to go to if an approval is rejected)
+
+### Agent Instances
+
+An agent instance is a running execution of a workflow by a persona. It tracks:
+- Current stage and stage context
+- Cost budget and spending (with auto-pause at budget limit)
+- Polling interval for background execution
+- State machine transitions with audit logging
+
+---
+
+## Agent Execution Pipeline
+
+The execution pipeline is the core of Helm. Here's how an agent processes a workflow stage:
+
+### 1. Polling Engine (BullMQ)
+
+The `PollingEngine` schedules recurring wake-up jobs for each running agent based on its `pollingIntervalMin`. When a job fires, it invokes the `AgentExecutor`.
+
+### 2. Agent Executor
+
+The `AgentExecutor` loads the agent instance, checks if the current stage has a pending approval gate, and if clear, calls the `WorkflowEngine` to evaluate and execute the stage.
+
+### 3. Workflow Engine
+
+The `WorkflowEngine` determines which stage to execute, checks approval requirements, and delegates to the `ClaudeRuntime` for LLM execution. After execution, it handles stage transitions (advance to next stage, route to rejection target, or complete the workflow).
+
+### 4. Claude Runtime
+
+The `ClaudeRuntime` is the LLM execution loop:
+
+1. Builds the tool array from adapter tool definitions
+2. If the stage uses `web-research.*` tools, injects Anthropic's built-in `web_search_20250305` server tool
+3. Sends the system prompt and user prompt to Claude Sonnet 4 via the Anthropic SDK
+4. Enters an iterative tool-use loop (up to 10 iterations):
+   - If Claude returns `tool_use` blocks, dispatches them to the appropriate adapter via the `ToolProvider`
+   - Feeds tool results back to Claude
+   - If Claude returns `server_tool_use` blocks (web search), these are handled automatically by the Anthropic API
+   - Continues until Claude produces a final text response or iterations are exhausted
+5. Returns the output text, token usage, and tool call log
+
+### 5. Tool Provider
+
+The `ToolProvider` resolves tool names (e.g., `slack.postMessage`) to:
+- Claude-compatible tool definitions (name, description, input schema)
+- The correct adapter and method for execution
+- Decrypted credentials from the `CredentialStore`
+
+### 6. Cost Tracking
+
+After each stage execution, the `CostTrackingService` records token usage and estimated cost. If spending exceeds 75% of budget, it sends a Slack warning. At 100%, it auto-pauses the agent.
+
+---
+
+## Integrations
+
+Helm uses an adapter pattern for integrations. Each adapter extends `BaseAdapter` and implements:
+
+```typescript
+abstract class BaseAdapter {
+  abstract readonly name: string;
+  abstract healthCheck(credentials: Record<string, string>): Promise<boolean>;
+  abstract callTool(method: string, params: Record<string, unknown>): Promise<unknown>;
+  abstract getAvailableTools(): ToolDefinition[];
+}
+```
+
+### Available Integrations
+
+| Integration | Adapter | Tools | Credentials |
+|-------------|---------|-------|-------------|
+| **Slack** | `SlackAdapter` | `postMessage`, `postThread`, `postInteractiveMessage` | Bot Token |
+| **Apollo** | `ApolloAdapter` | `searchPeople`, `enrichCompany`, `createContact`, `manageSequence` | API Key |
+| **HubSpot** | `HubSpotAdapter` | CRM operations (contacts, companies, deals) | Access Token |
+| **Asana** | `AsanaAdapter` | `createTask`, `updateTask`, `addComment`, `getProject` | Access Token |
+| **Google Workspace** | `GoogleAdapter` | Drive, Docs, Sheets operations | Google SSO (OAuth) |
+| **Google Analytics** | `GoogleAnalyticsAdapter` | Analytics data retrieval | Google SSO (OAuth) |
+| **Claude (Anthropic)** | `ClaudeCodeAdapter` | Health validation | API Key (env fallback) |
+| **Web Research** | `WebResearchAdapter` | `search` (built-in) | None (Anthropic server tool) |
+
+### Credential Security
+
+Integration credentials are encrypted at rest using AES-256-GCM via the `CredentialStore`. The encryption key is derived from the `CREDENTIAL_ENCRYPTION_KEY` environment variable. Credentials are decrypted only at the moment of tool execution and are never logged or transmitted in plaintext.
+
+### MCP Registry
+
+All adapters are registered in the `MCPRegistry` at startup. The registry provides:
+- Adapter lookup by name
+- Tool listing across all adapters
+- Health check aggregation
+
+---
+
+## API Reference
+
+All API routes require authentication via NextAuth session. Role-based access control enforces permissions.
+
+### Agents
+
+| Method | Path | Description | Role |
+|--------|------|-------------|------|
+| `GET` | `/api/agents` | List agents (filtered by role) | All |
+| `POST` | `/api/agents` | Create agent instance | OWNER+ |
+| `GET` | `/api/agents/[id]` | Agent details | All |
+| `PUT` | `/api/agents/[id]` | Update agent state | OWNER+ |
+| `DELETE` | `/api/agents/[id]` | Delete agent | ADMIN |
+
+### Workflows
+
+| Method | Path | Description | Role |
+|--------|------|-------------|------|
+| `GET` | `/api/workflows` | List workflow templates | All |
+| `POST` | `/api/workflows` | Create workflow | ADMIN |
+| `GET` | `/api/workflows/[id]` | Workflow details | All |
+| `PUT` | `/api/workflows/[id]` | Update workflow | ADMIN |
+
+### Skills
+
+| Method | Path | Description | Role |
+|--------|------|-------------|------|
+| `GET` | `/api/skills` | List skills (marketplace) | All |
+| `POST` | `/api/skills` | Create skill | ADMIN |
+| `GET` | `/api/skills/[id]` | Skill details | All |
+| `PUT` | `/api/skills/[id]` | Update skill | ADMIN |
+
+### Personas
+
+| Method | Path | Description | Role |
+|--------|------|-------------|------|
+| `GET` | `/api/personas` | List personas | All |
+| `POST` | `/api/personas` | Create persona | OWNER+ |
+| `GET` | `/api/personas/[id]` | Persona details | All |
+| `PUT` | `/api/personas/[id]` | Update persona | OWNER+ |
+
+### Approvals
+
+| Method | Path | Description | Role |
+|--------|------|-------------|------|
+| `GET` | `/api/approvals` | List pending approvals | All |
+| `POST` | `/api/approvals` | Create approval request | System |
+| `GET` | `/api/approvals/[id]` | Approval details | All |
+| `PUT` | `/api/approvals/[id]` | Resolve (approve/reject) | Assigned approver |
+
+### Integrations
+
+| Method | Path | Description | Role |
+|--------|------|-------------|------|
+| `GET` | `/api/integrations` | List integrations with status | All |
+| `GET` | `/api/integrations/health` | Health check all integrations | All |
+| `POST` | `/api/integrations/[name]/credentials` | Store encrypted credentials | OWNER+ |
+| `GET` | `/api/integrations/[name]/health` | Single integration health check | All |
+
+### Other
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/tools` | List all available tools across adapters |
+| `GET` | `/api/audit` | Audit log entries |
+| `GET` | `/api/events` | Event stream |
+| `POST` | `/api/webhooks/slack` | Slack interaction handler |
+
+---
+
+## Dashboard
+
+The dashboard provides a complete management UI for the platform:
+
+| Page | Path | Description |
+|------|------|-------------|
+| Overview | `/dashboard` | Running agents, blocked count, pending approvals |
+| Agents | `/dashboard/agents` | Agent list with state indicators |
+| Create Agent | `/dashboard/agents/new` | Launch new agent with persona + workflow |
+| Agent Detail | `/dashboard/agents/[id]` | Controls (start/pause/resume), stage progress, cost |
+| Workflows | `/dashboard/workflows` | Workflow template list |
+| Create Workflow | `/dashboard/workflows/new` | Drag-and-drop skill composition |
+| Edit Workflow | `/dashboard/workflows/[id]/edit` | Modify workflow stages |
+| Skills | `/dashboard/skills` | Skill marketplace with categories |
+| Create Skill | `/dashboard/skills/new` | Define new skill with prompt + tools |
+| Edit Skill | `/dashboard/skills/[id]/edit` | Modify skill configuration |
+| Personas | `/dashboard/personas` | Persona list |
+| Create Persona | `/dashboard/personas/new` | Define new AI persona |
+| Approvals | `/dashboard/approvals` | Pending approval queue |
+| Integrations | `/dashboard/integrations` | Credential management and health status |
+| Audit Log | `/dashboard/audit` | Complete action history |
+
+---
+
+## Testing
+
+The project uses Vitest for testing with strict coverage requirements.
+
+```bash
+# Run all tests
+pnpm test
+
+# Run tests in watch mode
+pnpm test:watch
+
+# Run with coverage report
+pnpm test:coverage
+```
+
+Coverage thresholds are defined in `.coverage-thresholds.json` and enforced as a blocking gate.
+
+---
+
+## Deployment
+
+### Docker
+
+The project includes a multi-stage Dockerfile optimized for production:
+
+```bash
+# Build the production image
+docker build -t helm .
+
+# Run with docker-compose (production)
+docker compose -f docker-compose.prod.yml up -d
+```
+
+The production compose file includes PostgreSQL and Redis with health checks.
+
+### Environment
+
+Production deployments require all [environment variables](#environment-variables) to be set. The app runs on port 3000 by default.
+
+### Infrastructure
+
+AWS CDK infrastructure code is available in the `infra/` directory for deploying to AWS.
+
+---
+
+## License
+
+Private - Blue Orange Digital
