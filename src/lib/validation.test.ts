@@ -10,6 +10,9 @@ import {
   GOOGLE_INTEGRATIONS,
   IntegrationNameSchema,
   getCredentialSchema,
+  ApprovalConfigSchema,
+  CreateSkillSchema,
+  CreateWorkflowSchema,
 } from "./validation";
 
 describe("CreatePersonaSchema", () => {
@@ -286,5 +289,199 @@ describe("Integration validation", () => {
         expect(result.success).toBe(false);
       });
     });
+  });
+});
+
+describe("ApprovalConfigSchema", () => {
+  it("accepts valid BINARY config", () => {
+    const result = ApprovalConfigSchema.safeParse({
+      type: "BINARY",
+      approverRoles: ["ADMIN"],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts COLLABORATIVE with multiple roles", () => {
+    const result = ApprovalConfigSchema.safeParse({
+      type: "COLLABORATIVE",
+      approverRoles: ["ADMIN", "OWNER"],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects invalid approval type", () => {
+    const result = ApprovalConfigSchema.safeParse({
+      type: "INVALID",
+      approverRoles: ["ADMIN"],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects empty approverRoles", () => {
+    const result = ApprovalConfigSchema.safeParse({
+      type: "BINARY",
+      approverRoles: [],
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("CreateSkillSchema", () => {
+  const validSkill = {
+    name: "ICP Research",
+    description: "Research ideal customer profiles",
+    category: "RESEARCH",
+    tools: ["apollo.searchPeople", "web-research.search"],
+    promptTemplate: "You are a research agent...",
+  };
+
+  it("accepts a valid skill", () => {
+    const result = CreateSkillSchema.safeParse(validSkill);
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects name over 100 chars", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      name: "x".repeat(101),
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects empty name", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      name: "",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects description over 500 chars", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      description: "x".repeat(501),
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects promptTemplate over 10000 chars", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      promptTemplate: "x".repeat(10001),
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects more than 20 tools", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      tools: Array.from({ length: 21 }, (_, i) => `adapter.tool${i}`),
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects empty tools array", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      tools: [],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects invalid tool format (no dot)", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      tools: ["invalidtool"],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects invalid category", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      category: "INVALID_CATEGORY",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts optional approvalDefault", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      approvalDefault: { type: "COLLABORATIVE", approverRoles: ["OWNER"] },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts optional monitoringConfig string", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      monitoringConfig: "daily_metrics_check",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts optional monitoringConfig object", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      monitoringConfig: { intervalMinutes: 60, checkType: "metrics" },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts optional estimatedDurationMinutes", () => {
+    const result = CreateSkillSchema.safeParse({
+      ...validSkill,
+      estimatedDurationMinutes: 30,
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe("CreateWorkflowSchema", () => {
+  it("accepts valid workflow with skills", () => {
+    const result = CreateWorkflowSchema.safeParse({
+      name: "My Campaign",
+      description: "A test workflow",
+      skills: [
+        { skillId: "skill_1" },
+        { skillId: "skill_2", approvalOverride: { type: "BINARY", approverRoles: ["ADMIN"] } },
+        { skillId: "skill_3", rejectToSkillId: "skill_1" },
+      ],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects empty skills array", () => {
+    const result = CreateWorkflowSchema.safeParse({
+      name: "My Campaign",
+      description: "A test workflow",
+      skills: [],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects more than 30 skills", () => {
+    const result = CreateWorkflowSchema.safeParse({
+      name: "My Campaign",
+      description: "desc",
+      skills: Array.from({ length: 31 }, (_, i) => ({ skillId: `skill_${i}` })),
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects name over 100 chars", () => {
+    const result = CreateWorkflowSchema.safeParse({
+      name: "x".repeat(101),
+      skills: [{ skillId: "skill_1" }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts optional description", () => {
+    const result = CreateWorkflowSchema.safeParse({
+      name: "My Campaign",
+      skills: [{ skillId: "skill_1" }],
+    });
+    expect(result.success).toBe(true);
   });
 });
