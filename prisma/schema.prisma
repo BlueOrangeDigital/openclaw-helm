@@ -33,6 +33,7 @@ model User {
   integrationCredentials IntegrationCredential[]
   createdSkills          Skill[]                @relation("SkillCreatedBy")
   chatConversations      ChatConversation[]
+  costEvents             CostEvent[]
 
   @@map("users")
 }
@@ -135,9 +136,12 @@ model AgentInstance {
   state                AgentState @default(CREATED)
   currentStage         String?    @map("current_stage")
   stageContext         Json       @default("{}") @map("stage_context")
-  costBudget           Decimal    @default(10.0) @map("cost_budget") @db.Decimal(10, 6)
-  costSpent            Decimal    @default(0.0) @map("cost_spent") @db.Decimal(10, 6)
-  pollingIntervalMin   Int        @default(30) @map("polling_interval_minutes")
+  costBudget              Decimal    @default(10.0) @map("cost_budget") @db.Decimal(10, 6)
+  costSpent               Decimal    @default(0.0) @map("cost_spent") @db.Decimal(10, 6)
+  costWarningThreshold    Decimal    @default(75.0) @map("cost_warning_threshold") @db.Decimal(5, 2)
+  costPauseThreshold      Decimal    @default(100.0) @map("cost_pause_threshold") @db.Decimal(5, 2)
+  costWarningNotifiedAt   DateTime?  @map("cost_warning_notified_at")
+  pollingIntervalMin      Int        @default(30) @map("polling_interval_minutes")
   lastActivityAt       DateTime?  @map("last_activity_at")
   createdAt            DateTime   @default(now()) @map("created_at")
   updatedAt            DateTime   @updatedAt @map("updated_at")
@@ -148,6 +152,7 @@ model AgentInstance {
   auditLogs          AuditLog[]
   sharedStates       SharedState[]
   chatConversations  ChatConversation[]
+  costEvents         CostEvent[]
 
   @@map("agent_instances")
 }
@@ -359,4 +364,26 @@ model ChatMessage {
 
   @@index([conversationId])
   @@map("chat_messages")
+}
+
+model CostEvent {
+  id                 String   @id @default(cuid())
+  agentInstanceId    String   @map("agent_instance_id")
+  userId             String   @map("user_id")
+  workflowTemplateId String   @map("workflow_template_id")
+  stageName          String?  @map("stage_name")
+  inputTokens        Int      @map("input_tokens")
+  outputTokens       Int      @map("output_tokens")
+  cost               Decimal  @db.Decimal(10, 6)
+  model              String   @default("claude-sonnet-4-20250514")
+  timestamp          DateTime @default(now())
+
+  agentInstance AgentInstance @relation(fields: [agentInstanceId], references: [id])
+  user          User          @relation(fields: [userId], references: [id])
+
+  @@index([agentInstanceId, timestamp])
+  @@index([userId, timestamp])
+  @@index([timestamp])
+  @@index([workflowTemplateId])
+  @@map("cost_events")
 }
