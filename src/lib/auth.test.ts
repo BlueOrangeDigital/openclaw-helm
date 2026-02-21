@@ -35,6 +35,7 @@ import {
   getSession,
   requireAuth,
   requireRole,
+  requireRoleOneOf,
   isAllowedDomain,
   authConfig,
 } from "./auth";
@@ -160,6 +161,47 @@ describe("requireRole", () => {
     mockAuth.mockResolvedValueOnce(null);
 
     await expect(requireRole("ADMIN")).rejects.toThrow("Unauthorized");
+  });
+});
+
+describe("requireRoleOneOf", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns session when user has one of the allowed roles", async () => {
+    const mockSession = {
+      user: {
+        id: "user_1",
+        email: "admin@blueorange.digital",
+        role: "ADMIN",
+      },
+    };
+    mockAuth.mockResolvedValueOnce(mockSession);
+
+    const session = await requireRoleOneOf(["ADMIN", "MANAGER"]);
+    expect(session).toEqual(mockSession);
+  });
+
+  it("throws 403 when user role is not in the allowed list", async () => {
+    const mockSession = {
+      user: {
+        id: "user_1",
+        email: "viewer@blueorange.digital",
+        role: "VIEWER",
+      },
+    };
+    mockAuth.mockResolvedValueOnce(mockSession);
+
+    await expect(requireRoleOneOf(["ADMIN", "MANAGER"])).rejects.toThrow(
+      "Forbidden"
+    );
+  });
+
+  it("throws 401 when not authenticated", async () => {
+    mockAuth.mockResolvedValueOnce(null);
+
+    await expect(requireRoleOneOf(["ADMIN"])).rejects.toThrow("Unauthorized");
   });
 });
 

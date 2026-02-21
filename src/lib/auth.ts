@@ -133,3 +133,14 @@ export async function requireRole(role: string) {
   }
   return session;
 }
+
+/**
+ * Require one of several roles. Throws 401 if not authenticated, 403 if role not in list.
+ */
+export async function requireRoleOneOf(roles: string[]) {
+  const session = await requireAuth();
+  if (!roles.includes(session.user?.role ?? "")) {
+    throw new AuthError("Forbidden", 403);
+  }
+  return session;
+}
