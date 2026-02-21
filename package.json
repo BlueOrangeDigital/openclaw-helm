@@ -1,7 +1,7 @@
 {
   "name": "tier1-mvp",
   "version": "1.0.0",
-  "description": "Blue Orange Digital Agent Orchestration Platform",
+  "description": "Helm AI Agent Orchestration Platform",
   "private": true,
   "scripts": {
     "dev": "next dev",
