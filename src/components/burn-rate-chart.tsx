@@ -57,7 +57,7 @@ export function BurnRateChart({ initialData }: BurnRateChartProps) {
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="date" tick={{ fontSize: 12 }} />
           <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `$${v}`} />
-          <Tooltip formatter={(value: number) => [`$${value.toFixed(4)}`, "Cost"]} />
+          <Tooltip formatter={(value) => [`$${Number(value).toFixed(4)}`, "Cost"]} />
           <Area
             type="monotone"
             dataKey="cost"
