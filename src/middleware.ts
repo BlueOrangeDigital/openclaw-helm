@@ -23,6 +23,13 @@ export default auth((req) => {
     }
   }
 
+  // Protect /api/integrations/* routes — require authentication
+  if (pathname.startsWith("/api/integrations")) {
+    if (!req.auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
   return NextResponse.next();
 });
 
