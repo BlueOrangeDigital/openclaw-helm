@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Send } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { ToolCallCard } from "./tool-call-card";
 
 interface Message {
@@ -82,7 +84,7 @@ export function ChatInterface({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          conversationId,
+          ...(conversationId ? { conversationId } : {}),
           message: userMessage.content,
         }),
       });
@@ -215,7 +217,15 @@ export function ChatInterface({
                   : "border border-gray-200 bg-white text-gray-900"
               }`}
             >
-              <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
+              {msg.role === "user" ? (
+                <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
+              ) : (
+                <div className="prose prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-ul:my-1 prose-ol:my-1 prose-li:my-0 prose-pre:my-2 prose-code:rounded prose-code:bg-gray-100 prose-code:px-1 prose-code:py-0.5 prose-code:text-gray-800 prose-code:before:content-none prose-code:after:content-none prose-pre:bg-gray-900 prose-pre:text-gray-100">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {msg.content}
+                  </ReactMarkdown>
+                </div>
+              )}
               {msg.toolCalls.map((tc, i) => (
                 <ToolCallCard
                   key={`${msg.id}-tool-${i}`}

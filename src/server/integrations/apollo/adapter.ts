@@ -18,10 +18,11 @@ export class ApolloAdapter extends BaseAdapter {
     }
   }
 
-  async callTool(method: string, params: Record<string, unknown>, _credentials?: Record<string, string>): Promise<unknown> {
+  async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
+    if (credentials) this.credentials = credentials;
     switch (method) {
       case "searchPeople":
-        return this.searchPeople(params.query as string);
+        return this.searchPeople(params);
       case "enrichCompany":
         return this.enrichCompany(params.domain as string);
       case "createContact":
@@ -40,13 +41,48 @@ export class ApolloAdapter extends BaseAdapter {
     return [
       {
         name: "searchPeople",
-        description: "Search for people in Apollo database",
+        description: "Search for people in Apollo database. Provide structured filters.",
         inputSchema: {
           type: "object",
           properties: {
-            query: { type: "string", description: "Search query for finding people" },
+            person_titles: {
+              type: "array",
+              items: { type: "string" },
+              description: "Job titles to search for, e.g. [\"Operating Partner\", \"VP Sales\"]",
+            },
+            person_locations: {
+              type: "array",
+              items: { type: "string" },
+              description: "Locations to filter by, e.g. [\"New York\", \"San Francisco\"]",
+            },
+            q_keywords: {
+              type: "string",
+              description: "General keyword search term",
+            },
+            person_seniorities: {
+              type: "array",
+              items: { type: "string" },
+              description: "Seniority levels, e.g. [\"senior\", \"manager\", \"director\", \"vp\", \"c_suite\"]",
+            },
+            q_organization_domains: {
+              type: "array",
+              items: { type: "string" },
+              description: "Company domains to filter by, e.g. [\"apollo.io\"]",
+            },
+            organization_industry_tag_ids: {
+              type: "array",
+              items: { type: "string" },
+              description: "Industry tags to filter by",
+            },
+            per_page: {
+              type: "number",
+              description: "Number of results per page (default 10, max 100)",
+            },
+            page: {
+              type: "number",
+              description: "Page number (default 1)",
+            },
           },
-          required: ["query"],
         },
       },
       {
@@ -86,30 +122,43 @@ export class ApolloAdapter extends BaseAdapter {
     ];
   }
 
-  private async searchPeople(query: string): Promise<unknown> {
-    const response = await fetch("https://api.apollo.io/v1/mixed_people/search", {
+  private async searchPeople(params: Record<string, unknown>): Promise<unknown> {
+    const body: Record<string, unknown> = {};
+    if (params.person_titles) body.person_titles = params.person_titles;
+    if (params.person_locations) body.person_locations = params.person_locations;
+    if (params.q_keywords) body.q_keywords = params.q_keywords;
+    if (params.person_seniorities) body.person_seniorities = params.person_seniorities;
+    if (params.q_organization_domains) body.q_organization_domains = params.q_organization_domains;
+    if (params.organization_industry_tag_ids) body.organization_industry_tag_ids = params.organization_industry_tag_ids;
+    body.per_page = params.per_page ?? 10;
+    body.page = params.page ?? 1;
+
+    const response = await fetch("https://api.apollo.io/api/v1/mixed_people/api_search", {
       method: "POST",
       headers: {
         "X-Api-Key": this.credentials.apiKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ q_keywords: query }),
+      body: JSON.stringify(body),
     });
-    if (!response.ok) throw new Error(`Apollo API error: ${response.status}`);
+    if (!response.ok) {
+      const errorBody = await response.text();
+      throw new Error(`Apollo API error: ${response.status} - ${errorBody}`);
+    }
     return response.json();
   }
 
   private async enrichCompany(domain: string): Promise<unknown> {
-    const response = await fetch("https://api.apollo.io/v1/organizations/enrich", {
+    const url = new URL("https://api.apollo.io/v1/organizations/enrich");
+    url.searchParams.set("domain", domain);
+    const response = await fetch(url.toString(), {
       method: "GET",
       headers: {
         "X-Api-Key": this.credentials.apiKey,
-        "Content-Type": "application/json",
       },
     });
     if (!response.ok) throw new Error(`Apollo API error: ${response.status}`);
-    const data = await response.json();
-    return { ...data, domain };
+    return response.json();
   }
 
   private async createContact(data: Record<string, unknown>): Promise<unknown> {

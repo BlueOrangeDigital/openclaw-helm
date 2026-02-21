@@ -227,11 +227,12 @@ export async function POST(
             const toolResults: Anthropic.ToolResultBlockParam[] = [];
 
             for (const toolUse of toolUseBlocks) {
+              const displayName = toolUse.name.replace("__", ".");
               controller.enqueue(
                 encoder.encode(
                   JSON.stringify({
                     type: "tool_call",
-                    name: toolUse.name,
+                    name: displayName,
                     input: toolUse.input,
                   }) + "\n",
                 ),
@@ -245,14 +246,14 @@ export async function POST(
                 );
 
                 toolCalls.push({
-                  name: toolUse.name,
+                  name: displayName,
                   input: toolUse.input as Record<string, unknown>,
                   result,
                 });
 
                 controller.enqueue(
                   encoder.encode(
-                    JSON.stringify({ type: "tool_result", name: toolUse.name, result }) + "\n",
+                    JSON.stringify({ type: "tool_result", name: displayName, result }) + "\n",
                   ),
                 );
 
@@ -264,14 +265,14 @@ export async function POST(
               } catch (error) {
                 const errMsg = error instanceof Error ? error.message : String(error);
                 toolCalls.push({
-                  name: toolUse.name,
+                  name: displayName,
                   input: toolUse.input as Record<string, unknown>,
                   result: { error: errMsg },
                 });
 
                 controller.enqueue(
                   encoder.encode(
-                    JSON.stringify({ type: "tool_result", name: toolUse.name, result: { error: errMsg } }) + "\n",
+                    JSON.stringify({ type: "tool_result", name: displayName, result: { error: errMsg } }) + "\n",
                   ),
                 );
 

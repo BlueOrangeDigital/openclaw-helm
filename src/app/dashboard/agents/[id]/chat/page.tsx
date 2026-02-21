@@ -3,6 +3,8 @@ import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { ChatPageClient } from "@/components/chat-page-client";
 
+export const dynamic = "force-dynamic";
+
 export default async function ChatPage({
   params,
 }: {

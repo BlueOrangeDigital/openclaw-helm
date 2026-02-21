@@ -33,7 +33,7 @@ export class ToolProvider {
       const tool = adapterTools.find((t) => t.name === methodName);
       if (!tool) continue;
       tools.push({
-        name: fullName,
+        name: fullName.replace(".", "__"),
         description: tool.description,
         input_schema: tool.inputSchema as ClaudeToolDefinition["input_schema"],
       });
@@ -46,7 +46,8 @@ export class ToolProvider {
     params: Record<string, unknown>,
     userId: string,
   ): Promise<unknown> {
-    const [adapterName, methodName] = toolName.split(".");
+    const normalized = toolName.replace("__", ".");
+    const [adapterName, methodName] = normalized.split(".");
     const credentials = await this.credentialStore.retrieve(userId, adapterName);
     const adapter = this.registry.getAdapter(adapterName);
     return adapter.callTool(methodName, params, credentials);
