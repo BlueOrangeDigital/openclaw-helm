@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { AgentControls } from "@/components/agent-controls";
@@ -69,6 +70,12 @@ export default async function AgentDetailPage({
           >
             {agent.state}
           </span>
+          <Link
+            href={`/dashboard/agents/${agent.id}/chat`}
+            className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            Chat
+          </Link>
           <AgentControls agentId={agent.id} state={agent.state} />
         </div>
       </div>
