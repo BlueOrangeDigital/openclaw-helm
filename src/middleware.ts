@@ -30,6 +30,27 @@ export default auth((req) => {
     }
   }
 
+  // Protect /api/skills/* routes — require authentication
+  if (pathname.startsWith("/api/skills")) {
+    if (!req.auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
+  // Protect /api/workflows/* routes — require authentication
+  if (pathname.startsWith("/api/workflows")) {
+    if (!req.auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
+  // Protect /api/tools/* routes — require authentication
+  if (pathname.startsWith("/api/tools")) {
+    if (!req.auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
   return NextResponse.next();
 });
 

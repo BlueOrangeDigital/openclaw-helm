@@ -116,4 +116,67 @@ describe("middleware", () => {
       expect(NextResponse.json).not.toHaveBeenCalled();
     });
   });
+
+  describe("/api/skills routes", () => {
+    it("returns 401 for unauthenticated /api/skills", () => {
+      const req = createMockRequest("/api/skills", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("returns 401 for unauthenticated /api/skills/abc123", () => {
+      const req = createMockRequest("/api/skills/abc123", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated access to /api/skills", () => {
+      const req = createMockRequest("/api/skills", true);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/api/workflows routes", () => {
+    it("returns 401 for unauthenticated /api/workflows", () => {
+      const req = createMockRequest("/api/workflows", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated access to /api/workflows", () => {
+      const req = createMockRequest("/api/workflows", true);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/api/tools routes", () => {
+    it("returns 401 for unauthenticated /api/tools", () => {
+      const req = createMockRequest("/api/tools", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated access to /api/tools", () => {
+      const req = createMockRequest("/api/tools", true);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
+    });
+  });
 });
