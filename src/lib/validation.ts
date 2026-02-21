@@ -176,3 +176,22 @@ export type CreateWorkflowInput = z.infer<typeof CreateWorkflowSchema>;
 
 export const UpdateWorkflowSchema = CreateWorkflowSchema;
 export type UpdateWorkflowInput = z.infer<typeof UpdateWorkflowSchema>;
+
+// --- Cost Tracking Dashboard Schemas ---
+
+export const CostQuerySchema = z.object({
+  period: z.enum(["day", "week", "month"]).default("day"),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  agentId: z.string().min(1).optional(),
+  userId: z.string().min(1).optional(),
+  workflowTemplateId: z.string().min(1).optional(),
+});
+export type CostQueryInput = z.infer<typeof CostQuerySchema>;
+
+export const UpdateAgentThresholdsSchema = z.object({
+  costBudget: z.number().positive().optional(),
+  costWarningThreshold: z.number().min(1).max(100).optional(),
+  costPauseThreshold: z.number().min(1).max(200).optional(),
+});
+export type UpdateAgentThresholdsInput = z.infer<typeof UpdateAgentThresholdsSchema>;
