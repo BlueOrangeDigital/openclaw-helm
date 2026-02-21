@@ -7,7 +7,6 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    passWithNoTests: true,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     coverage: {
       provider: "v8",
