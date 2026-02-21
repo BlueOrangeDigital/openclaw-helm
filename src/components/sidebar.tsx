@@ -10,12 +10,16 @@ import {
   Activity,
   Settings,
   LayoutDashboard,
+  Puzzle,
+  GitBranch,
 } from "lucide-react";
 
 const navItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/agents", label: "Agents", icon: Bot },
   { href: "/dashboard/personas", label: "Personas", icon: Users },
+  { href: "/dashboard/skills", label: "Skills", icon: Puzzle },
+  { href: "/dashboard/workflows", label: "Workflows", icon: GitBranch },
   { href: "/dashboard/approvals", label: "Approvals", icon: CheckCircle },
   { href: "/dashboard/audit", label: "Audit Log", icon: FileText },
   { href: "/dashboard/integrations", label: "Integrations", icon: Settings },
