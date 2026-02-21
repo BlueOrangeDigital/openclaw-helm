@@ -175,7 +175,7 @@ async function main() {
 
   await prisma.workflowTemplate.update({
     where: { id: template.id },
-    data: { stageDefinitions: resolvedStages as unknown as Record<string, unknown>[] },
+    data: { stageDefinitions: JSON.parse(JSON.stringify(resolvedStages)) },
   });
 
   console.log(`Seed complete: ${Object.keys(skills).length} skills, 1 workflow template with ${stageNames.length} stages`);

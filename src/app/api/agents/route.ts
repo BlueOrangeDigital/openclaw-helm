@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     if (resolvedStages.length > 0) {
       await prisma.workflowTemplate.update({
         where: { id: parsed.data.workflowTemplateId },
-        data: { stageDefinitions: resolvedStages as unknown as Record<string, unknown>[] },
+        data: { stageDefinitions: JSON.parse(JSON.stringify(resolvedStages)) },
       });
     }
 

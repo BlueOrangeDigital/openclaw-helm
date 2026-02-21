@@ -21,7 +21,7 @@ const mockNotFound = vi.fn(() => {
 });
 
 vi.mock("next/navigation", () => ({
-  notFound: (...args: unknown[]) => mockNotFound(...args),
+  notFound: () => mockNotFound(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 
