@@ -364,10 +364,10 @@ describe("CreateSkillSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("rejects promptTemplate over 10000 chars", () => {
+  it("rejects promptTemplate over 50000 chars", () => {
     const result = CreateSkillSchema.safeParse({
       ...validSkill,
-      promptTemplate: "x".repeat(10001),
+      promptTemplate: "x".repeat(50001),
     });
     expect(result.success).toBe(false);
   });

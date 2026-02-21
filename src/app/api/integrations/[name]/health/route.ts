@@ -40,10 +40,15 @@ export async function POST(
       try {
         credentials = await store.retrieve(session.user.id, name);
       } catch {
-        return NextResponse.json(
-          { error: "No credentials configured for this integration" },
-          { status: 404 },
-        );
+        // claude-code can fall back to ANTHROPIC_API_KEY from env
+        if (name === "claude-code" && process.env.ANTHROPIC_API_KEY) {
+          credentials = { serviceApiKey: process.env.ANTHROPIC_API_KEY };
+        } else {
+          return NextResponse.json(
+            { error: "No credentials configured for this integration" },
+            { status: 404 },
+          );
+        }
       }
     }
 

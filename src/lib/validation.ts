@@ -106,12 +106,10 @@ const integrationCredentialSchemas: Record<string, z.ZodType> = {
   hubspot: z.object({ accessToken: credentialString }),
   asana: z.object({ accessToken: credentialString }),
   "claude-code": z.object({
-    serviceApiKey: credentialString,
+    serviceApiKey: credentialString.optional(),
     baseUrl: safeHttpsUrl.optional(),
   }),
-  "web-research": z.object({
-    apiKey: z.string().max(2048).optional(),
-  }),
+  "web-research": z.object({}),
 };
 
 export function getCredentialSchema(integration: string): z.ZodType | null {
@@ -147,7 +145,7 @@ export const CreateSkillSchema = z.object({
   description: z.string().min(1).max(500),
   category: SkillCategorySchema,
   tools: z.array(z.string().regex(toolRefPattern, "Tool must be 'adapter.method' format")).min(1).max(20),
-  promptTemplate: z.string().min(1).max(10000),
+  promptTemplate: z.string().min(1).max(50000),
   monitoringConfig: MonitoringConfigSchema.optional(),
   approvalDefault: ApprovalConfigSchema.optional(),
   estimatedDurationMinutes: z.number().int().positive().optional(),

@@ -6,18 +6,32 @@ export class ClaudeCodeAdapter extends BaseAdapter {
 
   private get headers() {
     return {
-      Authorization: `Bearer ${this.credentials.serviceApiKey}`,
+      "x-api-key": this.credentials.serviceApiKey,
+      "anthropic-version": "2023-06-01",
       "Content-Type": "application/json",
     };
   }
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
+    // Check if key is provided from env or credentials
+    const apiKey = credentials.serviceApiKey || process.env.ANTHROPIC_API_KEY;
+    if (!apiKey) return false;
+
     try {
-      this.credentials = credentials;
-      const response = await fetch(
-        `${this.baseUrl}/health`,
-        { headers: this.headers },
-      );
+      // Validate the key by making a minimal API call to Anthropic
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "claude-haiku-4-5-20251001",
+          max_tokens: 1,
+          messages: [{ role: "user", content: "hi" }],
+        }),
+      });
       return response.ok;
     } catch {
       return false;
@@ -25,7 +39,7 @@ export class ClaudeCodeAdapter extends BaseAdapter {
   }
 
   private get baseUrl(): string {
-    return this.credentials.baseUrl || "https://internal.bodi.dev/api/claude-code";
+    return this.credentials.baseUrl || process.env.HELM_API_URL || "https://helm.blueorange.dev/api/claude-code";
   }
 
   async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {

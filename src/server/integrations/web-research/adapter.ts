@@ -1,35 +1,36 @@
 import { BaseAdapter, ToolDefinition } from "../base-adapter";
 
+/**
+ * Web research adapter backed by Anthropic's built-in web_search server tool.
+ * No external API or credentials needed -- the search is handled server-side
+ * by the Anthropic API when the ClaudeRuntime includes the web_search tool.
+ *
+ * This adapter exists so that skills can reference "web-research.search" in
+ * their tools array and the registry/validation can resolve it. The actual
+ * search execution happens inside ClaudeRuntime, not via callTool.
+ */
 export class WebResearchAdapter extends BaseAdapter {
   readonly name = "web-research";
-  private credentials: Record<string, string> = {};
 
-  async healthCheck(credentials: Record<string, string>): Promise<boolean> {
-    try {
-      this.credentials = credentials;
-      // Web research is a built-in capability, always available
-      return true;
-    } catch {
-      return false;
-    }
+  /** Always healthy -- built into the Anthropic API. */
+  async healthCheck(_credentials: Record<string, string>): Promise<boolean> {
+    return true;
   }
 
-  async callTool(method: string, params: Record<string, unknown>, _credentials?: Record<string, string>): Promise<unknown> {
-    switch (method) {
-      case "search":
-        return this.search(params.query as string);
-      case "extractContent":
-        return this.extractContent(params.url as string);
-      default:
-        throw new Error(`Unknown method: ${method}`);
-    }
+  async callTool(method: string, _params: Record<string, unknown>, _credentials?: Record<string, string>): Promise<unknown> {
+    // This should never be called directly -- web search is handled by the
+    // Anthropic API as a server-side tool. If it is called, return a helpful
+    // message rather than throwing.
+    return {
+      note: `web-research.${method} is handled by Anthropic's built-in web_search tool. No external call needed.`,
+    };
   }
 
   getAvailableTools(): ToolDefinition[] {
     return [
       {
         name: "search",
-        description: "Search the web for information",
+        description: "Search the web for information (handled by Anthropic built-in web_search)",
         inputSchema: {
           type: "object",
           properties: {
@@ -38,47 +39,6 @@ export class WebResearchAdapter extends BaseAdapter {
           required: ["query"],
         },
       },
-      {
-        name: "extractContent",
-        description: "Extract content from a web page URL",
-        inputSchema: {
-          type: "object",
-          properties: {
-            url: { type: "string", description: "URL to extract content from" },
-          },
-          required: ["url"],
-        },
-      },
     ];
-  }
-
-  private async search(query: string): Promise<unknown> {
-    const searchUrl = `https://api.search.bodi.dev/v1/search?q=${encodeURIComponent(query)}`;
-    const response = await fetch(searchUrl, {
-      headers: {
-        "Content-Type": "application/json",
-        ...(this.credentials.apiKey
-          ? { Authorization: `Bearer ${this.credentials.apiKey}` }
-          : {}),
-      },
-    });
-    if (!response.ok) throw new Error(`Search API error: ${response.status}`);
-    return response.json();
-  }
-
-  private async extractContent(url: string): Promise<unknown> {
-    const response = await fetch(
-      `https://api.search.bodi.dev/v1/extract?url=${encodeURIComponent(url)}`,
-      {
-        headers: {
-          "Content-Type": "application/json",
-          ...(this.credentials.apiKey
-            ? { Authorization: `Bearer ${this.credentials.apiKey}` }
-            : {}),
-        },
-      },
-    );
-    if (!response.ok) throw new Error(`Extract API error: ${response.status}`);
-    return response.json();
   }
 }
