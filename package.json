@@ -24,6 +24,9 @@
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.20.0",
+  "prisma": {
+    "seed": "npx tsx prisma/seed.ts"
+  },
   "pnpm": {
     "onlyBuiltDependencies": [
       "@prisma/client",
@@ -58,6 +61,7 @@
     "eslint-config-next": "^16.1.6",
     "prettier": "^3.8.1",
     "prisma": "^6.19.2",
+    "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.18"
   }

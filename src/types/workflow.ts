@@ -7,17 +7,22 @@ export interface StageDefinition {
     approverRoles: string[];
   };
   successCriteria?: string;
-  monitoringHook?: {
-    intervalMinutes: number;
-    checkType: string;
-  };
+  monitoringHook?:
+    | string
+    | {
+        intervalMinutes: number;
+        checkType: string;
+      };
   transitions: {
-    onComplete: string | null;  // next stage name, null = workflow complete
-    onReject?: string;          // stage to return to on rejection
+    onComplete: string | null; // next stage name, null = workflow complete
+    onReject?: string; // stage to return to on rejection
   };
 }
 
 export interface WorkflowDefinition {
+  name: string;
+  description: string;
+  version: number;
   stages: StageDefinition[];
   completionCriteria?: string;
 }
