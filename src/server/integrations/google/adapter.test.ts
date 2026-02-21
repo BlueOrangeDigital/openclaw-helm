@@ -10,7 +10,7 @@ describe("GoogleWorkspaceAdapter", () => {
   });
 
   it("has correct name", () => {
-    expect(adapter.name).toBe("google-workspace");
+    expect(adapter.name).toBe("google");
   });
 
   describe("healthCheck", () => {

@@ -14,11 +14,12 @@ describe("createDefaultRegistry", () => {
     expect(available).toContain("slack");
     expect(available).toContain("apollo");
     expect(available).toContain("hubspot");
-    expect(available).toContain("google-workspace");
+    expect(available).toContain("google");
+    expect(available).toContain("google-analytics");
     expect(available).toContain("asana");
     expect(available).toContain("claude-code");
     expect(available).toContain("web-research");
-    expect(available).toHaveLength(7);
+    expect(available).toHaveLength(8);
   });
 
   it("each adapter can be retrieved by name", () => {
@@ -27,7 +28,8 @@ describe("createDefaultRegistry", () => {
     expect(registry.getAdapter("slack").name).toBe("slack");
     expect(registry.getAdapter("apollo").name).toBe("apollo");
     expect(registry.getAdapter("hubspot").name).toBe("hubspot");
-    expect(registry.getAdapter("google-workspace").name).toBe("google-workspace");
+    expect(registry.getAdapter("google").name).toBe("google");
+    expect(registry.getAdapter("google-analytics").name).toBe("google-analytics");
     expect(registry.getAdapter("asana").name).toBe("asana");
     expect(registry.getAdapter("claude-code").name).toBe("claude-code");
     expect(registry.getAdapter("web-research").name).toBe("web-research");

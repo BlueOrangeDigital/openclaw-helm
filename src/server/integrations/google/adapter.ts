@@ -1,7 +1,7 @@
 import { BaseAdapter, ToolDefinition } from "../base-adapter";
 
 export class GoogleWorkspaceAdapter extends BaseAdapter {
-  readonly name = "google-workspace";
+  readonly name = "google";
   private credentials: Record<string, string> = {};
 
   private get headers() {

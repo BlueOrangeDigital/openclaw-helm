@@ -5,6 +5,7 @@ import { HubSpotAdapter } from "./hubspot/adapter";
 import { GoogleWorkspaceAdapter } from "./google/adapter";
 import { AsanaAdapter } from "./asana/adapter";
 import { ClaudeCodeAdapter } from "./claude-code/adapter";
+import { GoogleAnalyticsAdapter } from "./google-analytics/adapter";
 import { WebResearchAdapter } from "./web-research/adapter";
 
 export function createDefaultRegistry(): MCPRegistry {
@@ -15,6 +16,7 @@ export function createDefaultRegistry(): MCPRegistry {
     new ApolloAdapter(),
     new HubSpotAdapter(),
     new GoogleWorkspaceAdapter(),
+    new GoogleAnalyticsAdapter(),
     new AsanaAdapter(),
     new ClaudeCodeAdapter(),
     new WebResearchAdapter(),
