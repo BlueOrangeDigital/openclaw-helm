@@ -2,7 +2,7 @@
 
 > **Tier 2 deliverable** | Spec reference: Section 9.2.4
 > **Date:** 2026-02-21
-> **Status:** Approved
+> **Status:** Approved (Iteration 2 — addresses Security + CTO review blockers)
 
 ## Overview
 
@@ -46,10 +46,14 @@ model CostEvent {
   agentInstance AgentInstance @relation(fields: [agentInstanceId], references: [id])
   user          User          @relation(fields: [userId], references: [id])
 
-  @@index([agentInstanceId])
-  @@index([userId])
-  @@index([timestamp])
-  @@index([workflowTemplateId])
+  // No FK relation for workflowTemplateId — intentional. Stage-level cost
+  // drilldown is deferred. Adding an FK would generate an unnecessary migration
+  // when the drilldown UI is added later. The index is sufficient for filtering.
+
+  @@index([agentInstanceId, timestamp])  // primary query: agent cost history
+  @@index([userId, timestamp])           // primary query: user cost history
+  @@index([timestamp])                   // admin: full-table time range scans
+  @@index([workflowTemplateId])          // future: workflow cost drilldown
   @@map("cost_events")
 }
 ```
@@ -67,6 +71,81 @@ Keep existing `costBudget` and `costSpent` as denormalized running totals for fa
 
 Add relation: `costEvents CostEvent[]`
 
+## Validation Schemas
+
+Add to `src/lib/validation.ts`:
+
+```typescript
+// Query params shared across /api/costs/* routes
+export const CostQuerySchema = z.object({
+  period: z.enum(["day", "week", "month"]).default("day"),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  agentId: z.string().min(1).optional(),
+  userId: z.string().min(1).optional(),       // admin only — enforced at route level
+  workflowTemplateId: z.string().min(1).optional(),
+});
+export type CostQueryInput = z.infer<typeof CostQuerySchema>;
+
+// Threshold update fields for PATCH /api/agents/[id]
+export const UpdateAgentThresholdsSchema = z.object({
+  costBudget: z.number().positive().optional(),
+  costWarningThreshold: z.number().min(1).max(100).optional(),
+  costPauseThreshold: z.number().min(1).max(200).optional(),
+});
+export type UpdateAgentThresholdsInput = z.infer<typeof UpdateAgentThresholdsSchema>;
+```
+
+## Security & Access Control
+
+### Middleware protection
+
+Update `src/middleware.ts` to add `/api/costs/:path*` to the protected route matchers, alongside existing `/api/integrations/*`, `/api/skills/*`, etc.
+
+### Route-level auth
+
+Every cost API route handler MUST call `requireAuth()` as its first action (defense-in-depth, even though middleware gates the path).
+
+### RBAC enforcement per route
+
+| Route | Admin | Owner | Viewer |
+|-------|-------|-------|--------|
+| `GET /api/costs` | All data; can pass any `userId` | Own agents only; `userId` param ignored/rejected | 403 Forbidden |
+| `GET /api/costs/time-series` | All data; can pass any `userId` | Own agents only; `userId` param ignored/rejected | Team totals only (no `agentId`/`userId` filters) |
+| `GET /api/costs/agents/[id]` | Any agent | Own agent only (verify via `agentInstance.persona.ownerUserId === session.user.id`) | 403 Forbidden |
+| `GET /api/costs/team` | Full per-user rollups | 403 Forbidden | 403 Forbidden |
+
+### Owner ownership filter (Prisma pattern)
+
+For Owner-scoped CostEvent queries, use the join path:
+```typescript
+where: {
+  agentInstance: { persona: { ownerUserId: session.user.id } }
+}
+```
+
+### userId parameter enforcement
+
+```typescript
+// In every cost route handler:
+if (params.userId && session.user.role !== "ADMIN") {
+  return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+}
+```
+
+### Multi-role helper
+
+Add a `requireRoleOneOf(roles: UserRole[])` helper to `src/lib/auth.ts`:
+```typescript
+export async function requireRoleOneOf(roles: UserRole[]): Promise<Session> {
+  const session = await requireAuth();
+  if (!roles.includes(session.user.role as UserRole)) {
+    throw new Error("Insufficient permissions");
+  }
+  return session;
+}
+```
+
 ## API Routes
 
 | Route | Method | Description | Access |
@@ -83,6 +162,33 @@ Add relation: `costEvents CostEvent[]`
 - `agentId`: filter to specific agent
 - `userId`: filter to specific user (admin only)
 - `workflowTemplateId`: filter to specific workflow
+
+### Response: `/api/costs`
+
+```json
+{
+  "agents": [
+    {
+      "agentId": "...",
+      "agentName": "Scout Campaign #3",
+      "personaName": "Scout",
+      "workflowName": "ABM BDR",
+      "costBudget": 10.0,
+      "costSpent": 4.52,
+      "budgetUtilization": 45.2,
+      "status": "ok",
+      "costWarningThreshold": 75,
+      "costPauseThreshold": 100
+    }
+  ],
+  "summary": {
+    "totalCost": 45.20,
+    "totalTokens": 1230000,
+    "activeAgents": 12,
+    "avgCostPerAgent": 3.77
+  }
+}
+```
 
 ### Response: `/api/costs/time-series`
 
@@ -164,14 +270,130 @@ Emit `cost_alert` event via the existing EventEmitter when warning or auto-pause
 
 ## CostTrackingService Changes
 
+### New types
+
+```typescript
+/** Required metadata for every cost recording — NOT optional. */
+interface CostEventMetadata {
+  userId: string;
+  workflowTemplateId: string;
+  stageName?: string;
+  inputTokens: number;
+  outputTokens: number;
+  model?: string;  // defaults to "claude-sonnet-4-20250514"
+}
+
+interface TimeSeriesBucket {
+  date: string;       // ISO date string (day/week/month bucket)
+  cost: number;
+  tokens: number;
+}
+
+interface TimeSeriesResult {
+  series: TimeSeriesBucket[];
+  total: { cost: number; tokens: number };
+}
+```
+
 ### Modified methods
 
-- `recordUsage(agentId, tokens, cost, metadata)` — additionally creates a `CostEvent` record with `userId`, `workflowTemplateId`, `stageName`, `inputTokens`, `outputTokens`, `model`
-- `checkBudget(agentId)` — reads `costWarningThreshold` and `costPauseThreshold` from agent config instead of hardcoded values. Sends Slack warning on first threshold crossing.
+**`recordUsage(agentId: string, cost: number, metadata: CostEventMetadata)`**
+
+Breaking signature change — `metadata` is **required** (not optional) to prevent incomplete CostEvent rows. All existing tests must be updated to supply metadata. The method:
+1. Atomically increments `costSpent` on AgentInstance via `prisma.agentInstance.update` with `increment`
+2. Creates a `CostEvent` record with all metadata fields
+3. Calls `checkBudget()` passing the post-increment agent data (single DB round-trip via Prisma `update` with `select`)
+
+**`checkBudget(agent: { costSpent, costBudget, costWarningThreshold, costPauseThreshold, costWarningNotifiedAt })`**
+
+Changed from `checkBudget(agentId)` to accept agent data directly — eliminates redundant DB fetch. The `recordUsage` method passes the post-update agent fields. Behavior:
+- Returns `"ok"` when `(spent / budget) * 100 < warningThreshold`
+- Returns `"warning"` when `>= warningThreshold` AND `< pauseThreshold`. On first crossing (no `costWarningNotifiedAt` or `costWarningNotifiedAt` is before the last time agent was in "ok" state), sends Slack warning and sets `costWarningNotifiedAt`. After notification is sent, still returns `"warning"` (callers should check status, not notification state).
+- Returns `"exceeded"` when `>= pauseThreshold`. Triggers auto-pause.
+- **Reset logic:** `costWarningNotifiedAt` is cleared (set to null) whenever agent transitions back to `"ok"` status (i.e., budget is increased). This avoids complex re-crossing detection.
 
 ### New methods
 
-- `getTimeSeries(filters)` — queries `CostEvent` with `date_trunc()` for time-series aggregation
-- `getAggregate(filters)` — returns totals for a filter set
-- `getUserCosts(userId?, dateRange?)` — per-user cost rollup
-- `getTeamCosts(dateRange?)` — team-level aggregation by user
+**`getTimeSeries(filters: CostQueryInput, ownerUserId?: string): Promise<TimeSeriesResult>`**
+
+Uses Prisma `groupBy` with application-level date bucketing (NOT raw SQL `date_trunc()`). This keeps queries mockable with standard `vi.fn()` patterns and avoids `$queryRaw`:
+
+```typescript
+// Prisma groupBy returns per-day data; application code aggregates to week/month
+const events = await prisma.costEvent.groupBy({
+  by: ["timestamp"],
+  where: buildWhereClause(filters, ownerUserId),
+  _sum: { cost: true, inputTokens: true, outputTokens: true },
+  orderBy: { timestamp: "asc" },
+});
+// Application-level bucketing: group results by day/week/month
+```
+
+The `ownerUserId` param is passed for Owner-scoped queries (uses the `agentInstance.persona.ownerUserId` join).
+
+**`getAggregate(filters: CostQueryInput, ownerUserId?: string)`** — returns totals for a filter set using `prisma.costEvent.aggregate`.
+
+**`getUserCosts(dateRange?)`** — per-user cost rollup using `groupBy` on `userId`. Admin only.
+
+**`getTeamCosts(dateRange?)`** — team-level aggregation by user. Admin only.
+
+### TDD notes
+
+Existing test fixtures (`makeAgent()` in `cost-tracking.test.ts`) must be extended with:
+- `costWarningThreshold: new Decimal(75)`
+- `costPauseThreshold: new Decimal(100)`
+- `costWarningNotifiedAt: null`
+
+New RED test cases for `checkBudget`:
+- Agent at 74% with warningThreshold=75 → returns "ok"
+- Agent at 75% with warningThreshold=75 → returns "warning", sends Slack
+- Agent at 76% with warningThreshold=75, already notified → returns "warning", does NOT re-send Slack
+- Agent at 100% with pauseThreshold=100 → returns "exceeded", triggers auto-pause
+- Agent at 50% with custom warningThreshold=50 → returns "warning"
+- Budget increased (back to "ok") then re-crossed → sends warning again (costWarningNotifiedAt was cleared)
+
+### SSE event shape
+
+```typescript
+interface CostAlertEvent {
+  type: "cost_alert";
+  payload: {
+    agentId: string;
+    agentName: string;
+    alertLevel: "warning" | "exceeded";
+    budgetUtilization: number;  // percentage
+    costSpent: number;
+    costBudget: number;
+  };
+}
+```
+
+Emitted on the `"costs"` SSE channel (dedicated channel, not `"all"` fanout).
+
+## Dependencies
+
+- Add `recharts` to `package.json` — required for `BurnRateChart` component
+
+## Changes from Design Review Gate (Iteration 2)
+
+Addressed 9 blocking issues from Security + CTO reviewers:
+
+**Security fixes:**
+- Added middleware protection for `/api/costs/*` routes
+- Specified RBAC enforcement per route with explicit Prisma filter patterns
+- Added `userId` parameter enforcement (admin-only, 403 for non-admins)
+- Added IDOR protection via ownership verification on `/api/costs/agents/[id]`
+- Added `requireRoleOneOf()` multi-role helper
+
+**CTO fixes:**
+- Defined `CostEventMetadata` interface — `metadata` is required on `recordUsage`
+- Specified `checkBudget` accepts agent data directly (no redundant DB fetch) with concrete threshold behavior and reset logic
+- Changed `getTimeSeries` from `date_trunc()` to Prisma `groupBy` + application-level bucketing (mockable in tests)
+- Added `CostQuerySchema` and `UpdateAgentThresholdsSchema` Zod schemas
+- Specified Owner RBAC filter chain (`agentInstance.persona.ownerUserId`)
+- Added TDD test case specifications for configurable thresholds
+
+**Architect non-blocking items incorporated:**
+- Composite indexes on CostEvent (`[agentInstanceId, timestamp]`, `[userId, timestamp]`)
+- Documented intentional lack of FK on `workflowTemplateId`
+- Specified single DB round-trip pattern for `recordUsage` → `checkBudget`
