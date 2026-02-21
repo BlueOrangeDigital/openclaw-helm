@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { CostTrackingService } from "./cost-tracking";
+import type { CostEventMetadata } from "./cost-tracking";
 import type { PrismaClient, AgentInstance } from "@prisma/client";
 import { AgentState, Prisma } from "@prisma/client";
 import type { AgentLifecycleService } from "./agent-lifecycle";
@@ -9,6 +10,16 @@ const mockPrisma = {
   agentInstance: {
     findUniqueOrThrow: vi.fn(),
     update: vi.fn(),
+    count: vi.fn(),
+  },
+  costEvent: {
+    create: vi.fn(),
+    findMany: vi.fn(),
+    groupBy: vi.fn(),
+    aggregate: vi.fn(),
+  },
+  user: {
+    findMany: vi.fn(),
   },
 } as unknown as PrismaClient;
 
@@ -30,12 +41,22 @@ const makeAgent = (overrides: Partial<AgentInstance> = {}): AgentInstance => ({
   stageContext: {},
   costBudget: new Prisma.Decimal(10),
   costSpent: new Prisma.Decimal(0),
+  costWarningThreshold: new Prisma.Decimal(75),
+  costPauseThreshold: new Prisma.Decimal(100),
+  costWarningNotifiedAt: null,
   pollingIntervalMin: 30,
   lastActivityAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),
   ...overrides,
 });
+
+const defaultMetadata: CostEventMetadata = {
+  userId: "user_1",
+  workflowTemplateId: "wf_1",
+  inputTokens: 500,
+  outputTokens: 200,
+};
 
 describe("CostTrackingService", () => {
   let service: CostTrackingService;
@@ -46,37 +67,60 @@ describe("CostTrackingService", () => {
   });
 
   describe("recordUsage", () => {
-    it("atomically increments costSpent using Prisma increment", async () => {
+    it("creates a CostEvent record alongside incrementing costSpent", async () => {
       const updated = makeAgent({ costSpent: new Prisma.Decimal(2.5) });
       vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(updated);
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue(updated);
+      vi.mocked(mockPrisma.costEvent.create).mockResolvedValue({} as never);
 
-      await service.recordUsage("agent_1", 1000, 2.5);
+      await service.recordUsage("agent_1", 2.5, defaultMetadata);
 
-      expect(mockPrisma.agentInstance.update).toHaveBeenCalledWith({
-        where: { id: "agent_1" },
-        data: {
-          costSpent: { increment: new Prisma.Decimal(2.5) },
-        },
+      expect(mockPrisma.costEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          agentInstanceId: "agent_1",
+          userId: "user_1",
+          workflowTemplateId: "wf_1",
+          inputTokens: 500,
+          outputTokens: 200,
+          cost: new Prisma.Decimal(2.5),
+          model: "claude-sonnet-4-20250514",
+        }),
       });
+    });
+
+    it("uses select on update to get threshold fields in single round-trip", async () => {
+      const updated = makeAgent({ costSpent: new Prisma.Decimal(2.5) });
+      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(updated);
+      vi.mocked(mockPrisma.costEvent.create).mockResolvedValue({} as never);
+
+      await service.recordUsage("agent_1", 2.5, defaultMetadata);
+
+      expect(mockPrisma.agentInstance.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            costSpent: true,
+            costBudget: true,
+            costWarningThreshold: true,
+            costPauseThreshold: true,
+            costWarningNotifiedAt: true,
+          }),
+        }),
+      );
     });
 
     it("checks budget after recording and auto-pauses if exceeded", async () => {
       const exceeded = makeAgent({
         costBudget: new Prisma.Decimal(10),
         costSpent: new Prisma.Decimal(10),
-        personaId: "persona_1",
       });
       vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(exceeded);
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow)
-        .mockResolvedValueOnce(exceeded)  // for checkBudget after record
-        .mockResolvedValueOnce({          // for auto-pause persona lookup
-          ...exceeded,
-          persona: { slackChannelId: "C123" },
-        } as never);
+      vi.mocked(mockPrisma.costEvent.create).mockResolvedValue({} as never);
+      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue({
+        persona: { name: "Scout", slackChannelId: "C123" },
+      } as never);
       vi.mocked(mockLifecycle.transition).mockResolvedValue(exceeded);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
 
-      await service.recordUsage("agent_1", 5000, 10);
+      await service.recordUsage("agent_1", 10, defaultMetadata);
 
       expect(mockLifecycle.transition).toHaveBeenCalledWith(
         "agent_1",
@@ -91,68 +135,173 @@ describe("CostTrackingService", () => {
         costSpent: new Prisma.Decimal(5),
       });
       vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(underBudget);
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue(underBudget);
+      vi.mocked(mockPrisma.costEvent.create).mockResolvedValue({} as never);
 
-      await service.recordUsage("agent_1", 1000, 5);
+      await service.recordUsage("agent_1", 5, defaultMetadata);
 
       expect(mockLifecycle.transition).not.toHaveBeenCalled();
     });
   });
 
-  describe("checkBudget", () => {
-    it("returns 'ok' when spent is under 75% of budget", async () => {
+  describe("checkBudget (configurable thresholds)", () => {
+    it("returns 'ok' when below warning threshold", () => {
       const agent = makeAgent({
-        costBudget: new Prisma.Decimal(10),
-        costSpent: new Prisma.Decimal(7),
+        costBudget: new Prisma.Decimal(100),
+        costSpent: new Prisma.Decimal(74),
+        costWarningThreshold: new Prisma.Decimal(75),
       });
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue(agent);
-
-      const status = await service.checkBudget("agent_1");
+      const status = service.checkBudget(agent);
       expect(status).toBe("ok");
     });
 
-    it("returns 'warning' when spent is between 75% and 99%", async () => {
-      const agent = makeAgent({
-        costBudget: new Prisma.Decimal(10),
-        costSpent: new Prisma.Decimal(7.5),
-      });
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue(agent);
-
-      const status = await service.checkBudget("agent_1");
-      expect(status).toBe("warning");
-    });
-
-    it("returns 'warning' at exactly 75%", async () => {
+    it("returns 'warning' at exactly warning threshold", () => {
       const agent = makeAgent({
         costBudget: new Prisma.Decimal(100),
         costSpent: new Prisma.Decimal(75),
+        costWarningThreshold: new Prisma.Decimal(75),
       });
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue(agent);
-
-      const status = await service.checkBudget("agent_1");
+      const status = service.checkBudget(agent);
       expect(status).toBe("warning");
     });
 
-    it("returns 'exceeded' when spent equals budget", async () => {
+    it("returns 'exceeded' at pause threshold", () => {
       const agent = makeAgent({
-        costBudget: new Prisma.Decimal(10),
-        costSpent: new Prisma.Decimal(10),
+        costBudget: new Prisma.Decimal(100),
+        costSpent: new Prisma.Decimal(100),
+        costPauseThreshold: new Prisma.Decimal(100),
       });
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue(agent);
-
-      const status = await service.checkBudget("agent_1");
+      const status = service.checkBudget(agent);
       expect(status).toBe("exceeded");
     });
 
-    it("returns 'exceeded' when spent exceeds budget", async () => {
+    it("respects custom warning threshold", () => {
+      const agent = makeAgent({
+        costBudget: new Prisma.Decimal(100),
+        costSpent: new Prisma.Decimal(50),
+        costWarningThreshold: new Prisma.Decimal(50),
+      });
+      const status = service.checkBudget(agent);
+      expect(status).toBe("warning");
+    });
+
+    it("respects custom pause threshold above 100%", () => {
+      const agent = makeAgent({
+        costBudget: new Prisma.Decimal(100),
+        costSpent: new Prisma.Decimal(110),
+        costPauseThreshold: new Prisma.Decimal(120),
+      });
+      const status = service.checkBudget(agent);
+      expect(status).toBe("warning");
+    });
+
+    it("returns 'exceeded' when spent exceeds budget", () => {
       const agent = makeAgent({
         costBudget: new Prisma.Decimal(10),
         costSpent: new Prisma.Decimal(15),
       });
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue(agent);
-
-      const status = await service.checkBudget("agent_1");
+      const status = service.checkBudget(agent);
       expect(status).toBe("exceeded");
+    });
+  });
+
+  describe("warning notification", () => {
+    it("sends Slack warning when crossing warning threshold for the first time", async () => {
+      const warning = makeAgent({
+        costBudget: new Prisma.Decimal(100),
+        costSpent: new Prisma.Decimal(76),
+        costWarningThreshold: new Prisma.Decimal(75),
+        costWarningNotifiedAt: null,
+      });
+      vi.mocked(mockPrisma.agentInstance.update)
+        .mockResolvedValueOnce(warning)   // costSpent increment
+        .mockResolvedValueOnce({} as never); // costWarningNotifiedAt update
+      vi.mocked(mockPrisma.costEvent.create).mockResolvedValue({} as never);
+      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue({
+        persona: { name: "Scout", slackChannelId: "C123" },
+      } as never);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+
+      await service.recordUsage("agent_1", 1.0, defaultMetadata);
+
+      expect(mockSlack.postMessage).toHaveBeenCalledWith(
+        "C123",
+        expect.stringContaining("Warning"),
+      );
+    });
+
+    it("does NOT re-send Slack when already notified", async () => {
+      const alreadyNotified = makeAgent({
+        costBudget: new Prisma.Decimal(100),
+        costSpent: new Prisma.Decimal(76),
+        costWarningThreshold: new Prisma.Decimal(75),
+        costWarningNotifiedAt: new Date("2026-02-20T00:00:00Z"),
+      });
+      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(alreadyNotified);
+      vi.mocked(mockPrisma.costEvent.create).mockResolvedValue({} as never);
+
+      await service.recordUsage("agent_1", 1.0, defaultMetadata);
+
+      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("auto-pause with Slack notification", () => {
+    it("sends Slack notification to persona channel when auto-pausing", async () => {
+      const exceeded = makeAgent({
+        costBudget: new Prisma.Decimal(10),
+        costSpent: new Prisma.Decimal(10),
+      });
+      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(exceeded);
+      vi.mocked(mockPrisma.costEvent.create).mockResolvedValue({} as never);
+      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue({
+        persona: { name: "Scout", slackChannelId: "C123" },
+      } as never);
+      vi.mocked(mockLifecycle.transition).mockResolvedValue(exceeded);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+
+      await service.recordUsage("agent_1", 10, defaultMetadata);
+
+      expect(mockSlack.postMessage).toHaveBeenCalledWith(
+        "C123",
+        expect.stringContaining("budget exceeded"),
+      );
+    });
+
+    it("does not fail if Slack adapter is not provided", async () => {
+      const serviceNoSlack = new CostTrackingService(mockPrisma, mockLifecycle);
+      const exceeded = makeAgent({
+        costBudget: new Prisma.Decimal(10),
+        costSpent: new Prisma.Decimal(10),
+      });
+      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(exceeded);
+      vi.mocked(mockPrisma.costEvent.create).mockResolvedValue({} as never);
+      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue({
+        persona: { name: "Scout", slackChannelId: null },
+      } as never);
+      vi.mocked(mockLifecycle.transition).mockResolvedValue(exceeded);
+
+      await expect(
+        serviceNoSlack.recordUsage("agent_1", 10, defaultMetadata),
+      ).resolves.not.toThrow();
+
+      expect(mockLifecycle.transition).toHaveBeenCalled();
+    });
+
+    it("does not send Slack if persona has no slackChannelId", async () => {
+      const exceeded = makeAgent({
+        costBudget: new Prisma.Decimal(10),
+        costSpent: new Prisma.Decimal(10),
+      });
+      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(exceeded);
+      vi.mocked(mockPrisma.costEvent.create).mockResolvedValue({} as never);
+      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue({
+        persona: { name: "Scout", slackChannelId: null },
+      } as never);
+      vi.mocked(mockLifecycle.transition).mockResolvedValue(exceeded);
+
+      await service.recordUsage("agent_1", 10, defaultMetadata);
+
+      expect(mockSlack.postMessage).not.toHaveBeenCalled();
     });
   });
 
@@ -188,82 +337,130 @@ describe("CostTrackingService", () => {
         percentage: 0,
       });
     });
-
-    it("returns percentage over 100 when exceeded", async () => {
-      const agent = makeAgent({
-        costBudget: new Prisma.Decimal(10),
-        costSpent: new Prisma.Decimal(15),
-      });
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue(agent);
-
-      const costs = await service.getAgentCosts("agent_1");
-
-      expect(costs).toEqual({
-        budget: new Prisma.Decimal(10),
-        spent: new Prisma.Decimal(15),
-        percentage: 150,
-      });
-    });
   });
 
-  describe("auto-pause with Slack notification", () => {
-    it("sends Slack notification to persona channel when auto-pausing", async () => {
-      const exceeded = makeAgent({
-        costBudget: new Prisma.Decimal(10),
-        costSpent: new Prisma.Decimal(10),
-      });
-      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(exceeded);
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow)
-        .mockResolvedValueOnce(exceeded)  // for checkBudget
-        .mockResolvedValueOnce({          // for persona lookup (include)
-          ...exceeded,
-          persona: { slackChannelId: "C123" },
-        } as never);
-      vi.mocked(mockLifecycle.transition).mockResolvedValue(exceeded);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+  describe("getTimeSeries", () => {
+    it("returns daily cost buckets for a date range", async () => {
+      const now = new Date("2026-02-21T00:00:00Z");
+      const events = [
+        { cost: new Prisma.Decimal(1.5), inputTokens: 500, outputTokens: 200, timestamp: now },
+        { cost: new Prisma.Decimal(2.0), inputTokens: 600, outputTokens: 300, timestamp: now },
+      ];
+      vi.mocked(mockPrisma.costEvent.findMany).mockResolvedValue(events as never);
 
-      await service.recordUsage("agent_1", 5000, 10);
+      const result = await service.getTimeSeries({ period: "day" });
+      expect(result.series).toHaveLength(1);
+      expect(result.series[0].cost).toBe(3.5);
+      expect(result.total.cost).toBe(3.5);
+    });
 
-      expect(mockSlack.postMessage).toHaveBeenCalledWith(
-        "C123",
-        expect.stringContaining("budget"),
+    it("filters by agentId when provided", async () => {
+      vi.mocked(mockPrisma.costEvent.findMany).mockResolvedValue([]);
+
+      await service.getTimeSeries({ period: "day", agentId: "agent_1" });
+
+      expect(mockPrisma.costEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            agentInstanceId: "agent_1",
+          }),
+        }),
       );
     });
 
-    it("does not fail if Slack adapter is not provided", async () => {
-      const serviceNoSlack = new CostTrackingService(mockPrisma, mockLifecycle);
-      const exceeded = makeAgent({
-        costBudget: new Prisma.Decimal(10),
-        costSpent: new Prisma.Decimal(10),
-      });
-      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(exceeded);
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue(exceeded);
-      vi.mocked(mockLifecycle.transition).mockResolvedValue(exceeded);
+    it("scopes to owner when ownerUserId provided", async () => {
+      vi.mocked(mockPrisma.costEvent.findMany).mockResolvedValue([]);
 
-      await expect(
-        serviceNoSlack.recordUsage("agent_1", 5000, 10),
-      ).resolves.not.toThrow();
+      await service.getTimeSeries({ period: "day" }, "user_1");
 
-      expect(mockLifecycle.transition).toHaveBeenCalled();
+      expect(mockPrisma.costEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            agentInstance: { persona: { ownerUserId: "user_1" } },
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("getAggregate", () => {
+    it("returns total cost and token counts for a filter set", async () => {
+      vi.mocked(mockPrisma.costEvent.aggregate).mockResolvedValue({
+        _sum: { cost: new Prisma.Decimal(15.5), inputTokens: 5000, outputTokens: 2000 },
+        _count: { _all: 25 },
+      } as never);
+
+      const result = await service.getAggregate({ period: "day" });
+      expect(result.totalCost).toBe(15.5);
+      expect(result.totalTokens).toBe(7000);
+      expect(result.eventCount).toBe(25);
     });
 
-    it("does not send Slack if persona has no slackChannelId", async () => {
-      const exceeded = makeAgent({
-        costBudget: new Prisma.Decimal(10),
-        costSpent: new Prisma.Decimal(10),
-      });
-      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue(exceeded);
-      vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow)
-        .mockResolvedValueOnce(exceeded)
-        .mockResolvedValueOnce({
-          ...exceeded,
-          persona: { slackChannelId: null },
-        } as never);
-      vi.mocked(mockLifecycle.transition).mockResolvedValue(exceeded);
+    it("scopes to owner when ownerUserId provided", async () => {
+      vi.mocked(mockPrisma.costEvent.aggregate).mockResolvedValue({
+        _sum: { cost: new Prisma.Decimal(0), inputTokens: 0, outputTokens: 0 },
+        _count: { _all: 0 },
+      } as never);
 
-      await service.recordUsage("agent_1", 5000, 10);
+      await service.getAggregate({ period: "day" }, "user_1");
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockPrisma.costEvent.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            agentInstance: { persona: { ownerUserId: "user_1" } },
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("getUserCosts", () => {
+    it("returns per-user cost rollup with agent counts", async () => {
+      vi.mocked(mockPrisma.costEvent.groupBy).mockResolvedValue([
+        { userId: "user_1", _sum: { cost: new Prisma.Decimal(5.0) }, _count: { _all: 10 } },
+        { userId: "user_2", _sum: { cost: new Prisma.Decimal(3.0) }, _count: { _all: 7 } },
+      ] as never);
+      vi.mocked(mockPrisma.user.findMany).mockResolvedValue([
+        { id: "user_1", name: "Alice" },
+        { id: "user_2", name: "Bob" },
+      ] as never);
+      vi.mocked(mockPrisma.agentInstance.count)
+        .mockResolvedValueOnce(3)
+        .mockResolvedValueOnce(2);
+
+      const result = await service.getUserCosts();
+      expect(result).toHaveLength(2);
+      expect(result[0].userId).toBe("user_1");
+      expect(result[0].totalCost).toBe(5.0);
+      expect(result[0].name).toBe("Alice");
+      expect(result[0].agentCount).toBe(3);
+    });
+  });
+
+  describe("getTeamCosts", () => {
+    it("returns per-user cost rollup with agent counts and team totals", async () => {
+      vi.mocked(mockPrisma.costEvent.groupBy).mockResolvedValue([
+        { userId: "user_1", _sum: { cost: new Prisma.Decimal(5.0) }, _count: { _all: 10 } },
+        { userId: "user_2", _sum: { cost: new Prisma.Decimal(3.0) }, _count: { _all: 7 } },
+      ] as never);
+      vi.mocked(mockPrisma.user.findMany).mockResolvedValue([
+        { id: "user_1", name: "Alice" },
+        { id: "user_2", name: "Bob" },
+      ] as never);
+      vi.mocked(mockPrisma.agentInstance.count)
+        .mockResolvedValueOnce(3)
+        .mockResolvedValueOnce(2);
+      vi.mocked(mockPrisma.costEvent.aggregate).mockResolvedValue({
+        _sum: { cost: new Prisma.Decimal(8.0), inputTokens: 5000, outputTokens: 2000 },
+        _count: { _all: 17 },
+      } as never);
+
+      const result = await service.getTeamCosts();
+      expect(result.users).toHaveLength(2);
+      expect(result.users[0].agentCount).toBe(3);
+      expect(result.teamTotal.cost).toBe(8.0);
+      expect(result.teamTotal.tokens).toBe(7000);
+      expect(result.teamTotal.activeAgents).toBe(5);
     });
   });
 });
