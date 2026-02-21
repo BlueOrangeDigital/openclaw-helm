@@ -49,7 +49,7 @@ export async function PUT(
     }
 
     const store = new CredentialStore(prisma);
-    await store.store(session.user.id, name, parsed.data);
+    await store.store(session.user.id, name, parsed.data as Record<string, string>);
 
     return NextResponse.json({ name, status: "NOT_CONFIGURED" });
   } catch (error) {

@@ -24,7 +24,9 @@ vi.mock("next/server", async () => {
 });
 
 // Import after mocks are set up
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- mock strips NextAuth wrapper to a plain function
 import middleware from "./middleware";
+const mw = middleware as unknown as (req: ReturnType<typeof createMockRequest>) => unknown;
 
 function createMockRequest(pathname: string, authenticated: boolean) {
   return {
@@ -42,7 +44,7 @@ describe("middleware", () => {
   describe("/api/auth routes", () => {
     it("allows unauthenticated access to /api/auth/signin", () => {
       const req = createMockRequest("/api/auth/signin", false);
-      middleware(req as never);
+      mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
     });
   });
@@ -50,7 +52,7 @@ describe("middleware", () => {
   describe("/api/webhooks routes", () => {
     it("allows unauthenticated access to /api/webhooks/slack", () => {
       const req = createMockRequest("/api/webhooks/slack", false);
-      middleware(req as never);
+      mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
     });
   });
@@ -58,13 +60,13 @@ describe("middleware", () => {
   describe("/dashboard routes", () => {
     it("redirects unauthenticated requests to sign in", () => {
       const req = createMockRequest("/dashboard", false);
-      middleware(req as never);
+      mw(req);
       expect(NextResponse.redirect).toHaveBeenCalled();
     });
 
     it("allows authenticated access to /dashboard", () => {
       const req = createMockRequest("/dashboard", true);
-      middleware(req as never);
+      mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
     });
   });
@@ -72,7 +74,7 @@ describe("middleware", () => {
   describe("/api/integrations routes", () => {
     it("returns 401 JSON for unauthenticated requests to /api/integrations", () => {
       const req = createMockRequest("/api/integrations", false);
-      middleware(req as never);
+      mw(req);
       expect(NextResponse.json).toHaveBeenCalledWith(
         { error: "Unauthorized" },
         { status: 401 },
@@ -84,7 +86,7 @@ describe("middleware", () => {
         "/api/integrations/slack/credentials",
         false,
       );
-      middleware(req as never);
+      mw(req);
       expect(NextResponse.json).toHaveBeenCalledWith(
         { error: "Unauthorized" },
         { status: 401 },
@@ -93,7 +95,7 @@ describe("middleware", () => {
 
     it("returns 401 for unauthenticated /api/integrations/slack/health", () => {
       const req = createMockRequest("/api/integrations/slack/health", false);
-      middleware(req as never);
+      mw(req);
       expect(NextResponse.json).toHaveBeenCalledWith(
         { error: "Unauthorized" },
         { status: 401 },
@@ -102,14 +104,14 @@ describe("middleware", () => {
 
     it("allows authenticated access to /api/integrations", () => {
       const req = createMockRequest("/api/integrations", true);
-      middleware(req as never);
+      mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
       expect(NextResponse.json).not.toHaveBeenCalled();
     });
 
     it("allows authenticated access to /api/integrations/slack/health", () => {
       const req = createMockRequest("/api/integrations/slack/health", true);
-      middleware(req as never);
+      mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
       expect(NextResponse.json).not.toHaveBeenCalled();
     });

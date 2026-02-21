@@ -93,6 +93,7 @@ describe("ClaudeRuntime", () => {
     expect(provider.handleToolCall).toHaveBeenCalledWith(
       "slack.postMessage",
       { channel: "#general", text: "hi" },
+      "system",
     );
   });
 

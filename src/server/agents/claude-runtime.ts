@@ -24,6 +24,7 @@ export class ClaudeRuntime {
     userPrompt: string,
     toolNames: string[],
     maxIterations = 10,
+    userId = "system",
   ): Promise<StageExecutionResult> {
     const tools = this.toolProvider.getToolsForStage(toolNames);
     const messages: Anthropic.MessageParam[] = [
@@ -79,6 +80,7 @@ export class ClaudeRuntime {
           const result = await this.toolProvider.handleToolCall(
             toolUse.name,
             toolUse.input as Record<string, unknown>,
+            userId,
           );
           toolResults.push({
             type: "tool_result",
