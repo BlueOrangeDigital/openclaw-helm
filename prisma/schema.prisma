@@ -1,0 +1,281 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  OWNER
+  VIEWER
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime? @map("email_verified")
+  name          String?
+  image         String?
+  role          UserRole  @default(OWNER)
+  googleSsoId   String?   @unique @map("google_sso_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  accounts          Account[]
+  sessions          Session[]
+  personas          Persona[]
+  createdWorkflows  WorkflowTemplate[] @relation("CreatedBy")
+  resolvedApprovals ApprovalRequest[]  @relation("ResolvedBy")
+  approvedDocs      KnowledgeDocument[] @relation("DocApprovedBy")
+  integrationCredentials IntegrationCredential[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+enum AgentState {
+  CREATED
+  RUNNING
+  BLOCKED
+  PAUSED
+  COMPLETED
+  FAILED
+  ARCHIVED
+}
+
+model Persona {
+  id                  String   @id @default(cuid())
+  ownerUserId         String   @map("owner_user_id")
+  name                String
+  avatarUrl           String?  @map("avatar_url")
+  personalityConfig   Json     @default("{}") @map("personality_config")
+  slackBotToken       String?  @map("slack_bot_token") // Production: use CredentialStore (Task 9) instead of plaintext
+  slackChannelId      String?  @map("slack_channel_id")
+  defaultWorkflowId   String?  @map("default_workflow_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  owner              User               @relation(fields: [ownerUserId], references: [id])
+  defaultWorkflow    WorkflowTemplate?  @relation(fields: [defaultWorkflowId], references: [id])
+  agentInstances     AgentInstance[]
+  knowledgeDocuments KnowledgeDocument[]
+
+  @@map("personas")
+}
+
+model WorkflowTemplate {
+  id               String   @id @default(cuid())
+  name             String
+  description      String?
+  version          Int      @default(1)
+  codeRepoUrl      String?  @map("code_repository_url")
+  codeCommitHash   String?  @map("code_commit_hash")
+  stageDefinitions Json     @default("[]") @map("stage_definitions")
+  toolDependencies Json     @default("[]") @map("tool_dependencies")
+  createdAt        DateTime @default(now()) @map("created_at")
+  createdById      String   @map("created_by")
+
+  createdBy      User            @relation("CreatedBy", fields: [createdById], references: [id])
+  agentInstances AgentInstance[]
+  personas       Persona[]
+
+  @@unique([name, version])
+  @@map("workflow_templates")
+}
+
+model AgentInstance {
+  id                   String     @id @default(cuid())
+  personaId            String     @map("persona_id")
+  workflowTemplateId   String     @map("workflow_template_id")
+  workflowVersion      Int        @map("workflow_version")
+  state                AgentState @default(CREATED)
+  currentStage         String?    @map("current_stage")
+  stageContext         Json       @default("{}") @map("stage_context")
+  costBudget           Decimal    @default(10.0) @map("cost_budget") @db.Decimal(10, 6)
+  costSpent            Decimal    @default(0.0) @map("cost_spent") @db.Decimal(10, 6)
+  pollingIntervalMin   Int        @default(30) @map("polling_interval_minutes")
+  lastActivityAt       DateTime?  @map("last_activity_at")
+  createdAt            DateTime   @default(now()) @map("created_at")
+  updatedAt            DateTime   @updatedAt @map("updated_at")
+
+  persona            Persona           @relation(fields: [personaId], references: [id])
+  workflowTemplate   WorkflowTemplate  @relation(fields: [workflowTemplateId], references: [id])
+  approvalRequests   ApprovalRequest[]
+  auditLogs          AuditLog[]
+  sharedStates       SharedState[]
+
+  @@map("agent_instances")
+}
+
+enum ApprovalType {
+  BINARY
+  SELECTION
+  COLLABORATIVE
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ESCALATED
+}
+
+model ApprovalRequest {
+  id              String         @id @default(cuid())
+  agentInstanceId String         @map("agent_instance_id")
+  stageName       String         @map("stage_name")
+  approvalType    ApprovalType   @map("approval_type")
+  payload         Json           @default("{}")
+  status          ApprovalStatus @default(PENDING)
+  approverUserId  String         @map("approver_user_id")
+  resolvedById    String?        @map("resolved_by")
+  resolvedAt      DateTime?      @map("resolved_at")
+  escalationCount Int            @default(0) @map("escalation_count")
+  slackMessageTs  String?        @map("slack_message_ts")
+  slackChannelId  String?        @map("slack_channel_id")
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  agentInstance AgentInstance @relation(fields: [agentInstanceId], references: [id])
+  resolvedBy    User?         @relation("ResolvedBy", fields: [resolvedById], references: [id])
+
+  @@map("approval_requests")
+}
+
+// Note: Skill model deferred to Tier 2 (Skills Marketplace)
+
+enum KnowledgeSourceType {
+  MANUAL
+  // DRIVE_SYNC and LEARNED deferred to Tier 2
+}
+
+enum KnowledgeStatus {
+  PENDING_REVIEW
+  ACTIVE
+  ARCHIVED
+}
+
+model KnowledgeDocument {
+  id             String              @id @default(cuid())
+  personaId      String              @map("persona_id")
+  sourceType     KnowledgeSourceType @map("source_type")
+  sourceUri      String?             @map("source_uri")
+  title          String
+  contentHash    String?             @map("content_hash")
+  embeddingS3Key String?             @map("embedding_s3_key")
+  status         KnowledgeStatus     @default(PENDING_REVIEW)
+  approvedById   String?             @map("approved_by")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  persona    Persona @relation(fields: [personaId], references: [id])
+  approvedBy User?   @relation("DocApprovedBy", fields: [approvedById], references: [id])
+
+  @@map("knowledge_documents")
+}
+
+enum ActorType {
+  USER
+  AGENT
+  SYSTEM
+}
+
+model AuditLog {
+  id             String    @id @default(cuid())
+  timestamp      DateTime  @default(now())
+  actorType      ActorType @map("actor_type")
+  actorId        String    @map("actor_id")
+  action         String
+  resourceType   String    @map("resource_type")
+  resourceId     String    @map("resource_id")
+  details        Json      @default("{}")
+  outcome        String
+
+  agentInstanceId String?       @map("agent_instance_id")
+  agentInstance   AgentInstance? @relation(fields: [agentInstanceId], references: [id])
+
+  @@index([actorId])
+  @@index([resourceType, resourceId])
+  @@index([agentInstanceId])
+  @@index([timestamp])
+  @@map("audit_logs")
+}
+
+model SharedState {
+  id             String    @id @default(cuid())
+  key            String
+  value          Json      @default("{}")
+  owningAgentId  String    @map("owning_agent_id")
+  workflowType   String    @map("workflow_type")
+  expiresAt      DateTime? @map("expires_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  owningAgent AgentInstance @relation(fields: [owningAgentId], references: [id])
+
+  @@unique([key, workflowType])
+  @@map("shared_states")
+}
+
+enum IntegrationStatus {
+  NOT_CONFIGURED
+  CONNECTED
+  FAILED
+}
+
+model IntegrationCredential {
+  id             String            @id @default(cuid())
+  userId         String            @map("user_id")
+  integration    String
+  encryptedCreds String            @map("encrypted_creds") @db.Text
+  status         IntegrationStatus @default(NOT_CONFIGURED)
+  lastCheckedAt  DateTime?         @map("last_checked_at")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, integration])
+  @@map("integration_credentials")
+}
