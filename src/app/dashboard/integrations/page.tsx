@@ -1,53 +1,163 @@
 import { requireAuth } from "@/lib/auth";
-import {
-  MessageSquare,
-  Search,
-  BarChart3,
-  Mail,
-  CheckSquare,
-  Code,
-  Globe,
-  Database,
-} from "lucide-react";
+import { prisma } from "@/server/db/client";
+import { INTEGRATION_NAMES, GOOGLE_INTEGRATIONS } from "@/lib/validation";
+import { IntegrationCard } from "@/components/integration-card";
 
-const integrations = [
-  { name: "Slack", icon: MessageSquare, status: "Not Configured" },
-  { name: "Apollo", icon: Search, status: "Not Configured" },
-  { name: "HubSpot", icon: Database, status: "Not Configured" },
-  { name: "Google Workspace", icon: Mail, status: "Not Configured" },
-  { name: "Google Analytics", icon: BarChart3, status: "Not Configured" },
-  { name: "Asana", icon: CheckSquare, status: "Not Configured" },
-  { name: "Claude Code", icon: Code, status: "Not Configured" },
-  { name: "Web Research", icon: Globe, status: "Not Configured" },
+const INTEGRATIONS_CONFIG = [
+  {
+    name: "slack" as const,
+    displayName: "Slack",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "botToken",
+        label: "Bot Token",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
+  {
+    name: "apollo" as const,
+    displayName: "Apollo",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "apiKey",
+        label: "API Key",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
+  {
+    name: "hubspot" as const,
+    displayName: "HubSpot",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "accessToken",
+        label: "Access Token",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
+  {
+    name: "google" as const,
+    displayName: "Google Workspace",
+    isGoogleManaged: true,
+    fields: [],
+  },
+  {
+    name: "google-analytics" as const,
+    displayName: "Google Analytics",
+    isGoogleManaged: true,
+    fields: [],
+  },
+  {
+    name: "asana" as const,
+    displayName: "Asana",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "accessToken",
+        label: "Access Token",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
+  {
+    name: "claude-code" as const,
+    displayName: "Claude Code",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "serviceApiKey",
+        label: "Service API Key",
+        required: true,
+        type: "password" as const,
+      },
+      {
+        key: "baseUrl",
+        label: "Base URL (HTTPS only)",
+        required: false,
+        type: "url" as const,
+      },
+    ],
+  },
+  {
+    name: "web-research" as const,
+    displayName: "Web Research",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "apiKey",
+        label: "API Key",
+        required: false,
+        type: "password" as const,
+      },
+    ],
+  },
 ];
 
 export default async function IntegrationsPage() {
-  await requireAuth();
+  const session = await requireAuth();
+  const userId = session.user.id;
+
+  const [credentials, googleAccount] = await Promise.all([
+    prisma.integrationCredential.findMany({
+      where: { userId },
+      select: { integration: true, status: true, lastCheckedAt: true },
+    }),
+    prisma.account.findFirst({
+      where: { userId, provider: "google" },
+      select: { access_token: true },
+    }),
+  ]);
+
+  const credMap = new Map(credentials.map((c) => [c.integration, c]));
+  const hasGoogleToken = !!googleAccount?.access_token;
+
+  const integrationStatuses = INTEGRATION_NAMES.map((name) => {
+    if ((GOOGLE_INTEGRATIONS as readonly string[]).includes(name)) {
+      return {
+        name,
+        status: hasGoogleToken ? "CONNECTED" : "NOT_CONFIGURED",
+        hasCredentials: hasGoogleToken,
+        lastCheckedAt: null as string | null,
+      };
+    }
+    const cred = credMap.get(name);
+    return {
+      name,
+      status: cred?.status ?? "NOT_CONFIGURED",
+      hasCredentials: !!cred,
+      lastCheckedAt: cred?.lastCheckedAt?.toISOString() ?? null,
+    };
+  });
+
+  const statusMap = new Map(integrationStatuses.map((s) => [s.name, s]));
 
   return (
     <div>
       <h1 className="mb-6 text-2xl font-bold text-gray-900">Integrations</h1>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {integrations.map((integration) => {
-          const Icon = integration.icon;
+        {INTEGRATIONS_CONFIG.map((config) => {
+          const statusInfo = statusMap.get(config.name);
           return (
-            <div
-              key={integration.name}
-              className="rounded-lg border border-gray-200 bg-white p-5"
-            >
-              <div className="mb-3 flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100">
-                  <Icon className="h-5 w-5 text-gray-600" />
-                </div>
-                <h3 className="font-semibold text-gray-900">
-                  {integration.name}
-                </h3>
-              </div>
-              <span className="inline-block rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">
-                {integration.status}
-              </span>
-            </div>
+            <IntegrationCard
+              key={config.name}
+              name={config.name}
+              displayName={config.displayName}
+              status={statusInfo?.status ?? "NOT_CONFIGURED"}
+              hasCredentials={statusInfo?.hasCredentials ?? false}
+              lastCheckedAt={statusInfo?.lastCheckedAt ?? null}
+              isGoogleManaged={config.isGoogleManaged}
+              fields={config.fields}
+            />
           );
         })}
       </div>
