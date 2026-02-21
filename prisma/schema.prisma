@@ -32,6 +32,7 @@ model User {
   approvedDocs      KnowledgeDocument[] @relation("DocApprovedBy")
   integrationCredentials IntegrationCredential[]
   createdSkills          Skill[]                @relation("SkillCreatedBy")
+  chatConversations      ChatConversation[]
 
   @@map("users")
 }
@@ -146,6 +147,7 @@ model AgentInstance {
   approvalRequests   ApprovalRequest[]
   auditLogs          AuditLog[]
   sharedStates       SharedState[]
+  chatConversations  ChatConversation[]
 
   @@map("agent_instances")
 }
@@ -325,4 +327,36 @@ model IntegrationCredential {
 
   @@unique([userId, integration])
   @@map("integration_credentials")
+}
+
+model ChatConversation {
+  id              String   @id @default(cuid())
+  agentInstanceId String   @map("agent_instance_id")
+  userId          String   @map("user_id")
+  title           String
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  agentInstance AgentInstance @relation(fields: [agentInstanceId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages      ChatMessage[]
+
+  @@index([agentInstanceId])
+  @@index([userId])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             String   @id @default(cuid())
+  conversationId String   @map("conversation_id")
+  role           String
+  content        String   @db.Text
+  toolCalls      Json     @default("[]") @map("tool_calls")
+  tokensUsed     Json?    @map("tokens_used")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@map("chat_messages")
 }
