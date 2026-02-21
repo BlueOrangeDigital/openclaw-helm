@@ -8,6 +8,51 @@ import { createDefaultRegistry } from "@/server/integrations/registry-setup";
 import { CredentialStore } from "@/server/integrations/credential-store";
 import { ToolProvider } from "@/server/agents/tool-provider";
 
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const session = await requireAuth();
+    const { id } = await params;
+
+    const agent = await prisma.agentInstance.findUnique({
+      where: { id },
+      include: { persona: true },
+    });
+
+    if (!agent) {
+      return NextResponse.json({ error: "Agent not found" }, { status: 404 });
+    }
+
+    if (
+      session.user.role !== "ADMIN" &&
+      agent.persona.ownerUserId !== session.user.id
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const conversations = await prisma.chatConversation.findMany({
+      where: { agentInstanceId: id, userId: session.user.id },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, title: true, createdAt: true, updatedAt: true },
+    });
+
+    return NextResponse.json(conversations);
+  } catch (error) {
+    if (error instanceof Error && "status" in error) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: (error as { status: number }).status },
+      );
+    }
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },

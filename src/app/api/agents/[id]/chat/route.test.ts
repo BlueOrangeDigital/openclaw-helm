@@ -7,7 +7,7 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/server/db/client", () => ({
   prisma: {
     agentInstance: { findUnique: vi.fn() },
-    chatConversation: { create: vi.fn(), findUnique: vi.fn() },
+    chatConversation: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
     chatMessage: { create: vi.fn(), findMany: vi.fn() },
     integrationCredential: { findMany: vi.fn() },
   },
@@ -42,7 +42,7 @@ vi.mock("@/server/integrations/credential-store", () => ({
   },
 }));
 
-import { POST } from "./route";
+import { POST, GET } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { NextRequest } from "next/server";
@@ -139,6 +139,61 @@ describe("POST /api/agents/[id]/chat", () => {
     });
 
     const res = await POST(req, { params: Promise.resolve({ id: "agent-1" }) });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("GET /api/agents/[id]/chat", () => {
+  const mockAgent = {
+    id: "agent-1",
+    persona: {
+      name: "Sales Agent",
+      ownerUserId: "user-1",
+      personalityConfig: { description: "Friendly" },
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireAuth).mockResolvedValue({
+      user: { id: "user-1", role: "ADMIN" },
+    } as never);
+    vi.mocked(prisma.agentInstance.findUnique).mockResolvedValue(mockAgent as never);
+  });
+
+  it("returns conversations for the agent", async () => {
+    const mockConversations = [
+      { id: "conv-1", title: "First chat", createdAt: new Date(), updatedAt: new Date() },
+      { id: "conv-2", title: "Second chat", createdAt: new Date(), updatedAt: new Date() },
+    ];
+    vi.mocked(prisma.chatConversation.findMany).mockResolvedValue(mockConversations as never);
+
+    const req = new NextRequest("http://localhost/api/agents/agent-1/chat");
+    const res = await GET(req, { params: Promise.resolve({ id: "agent-1" }) });
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data).toHaveLength(2);
+    expect(data[0].title).toBe("First chat");
+  });
+
+  it("returns 404 for non-existent agent", async () => {
+    vi.mocked(prisma.agentInstance.findUnique).mockResolvedValue(null);
+
+    const req = new NextRequest("http://localhost/api/agents/agent-1/chat");
+    const res = await GET(req, { params: Promise.resolve({ id: "agent-1" }) });
+
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 403 for non-owner non-admin", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({
+      user: { id: "other-user", role: "VIEWER" },
+    } as never);
+
+    const req = new NextRequest("http://localhost/api/agents/agent-1/chat");
+    const res = await GET(req, { params: Promise.resolve({ id: "agent-1" }) });
+
     expect(res.status).toBe(403);
   });
 });
