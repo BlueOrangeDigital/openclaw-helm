@@ -46,7 +46,7 @@ model Persona {
   name                String
   avatarUrl           String?  @map("avatar_url")
   personalityConfig   Json     @default("{}") @map("personality_config")
-  slackBotToken       String?  @map("slack_bot_token")
+  slackBotToken       String?  @map("slack_bot_token") // Production: use CredentialStore (Task 9) instead of plaintext
   slackChannelId      String?  @map("slack_channel_id")
   defaultWorkflowId   String?  @map("default_workflow_id")
   createdAt           DateTime @default(now()) @map("created_at")
@@ -88,8 +88,8 @@ model AgentInstance {
   state                AgentState @default(CREATED)
   currentStage         String?    @map("current_stage")
   stageContext         Json       @default("{}") @map("stage_context")
-  costBudget           Float      @default(10.0) @map("cost_budget")
-  costSpent            Float      @default(0.0) @map("cost_spent")
+  costBudget           Decimal    @default(10.0) @map("cost_budget") @db.Decimal(10, 6)
+  costSpent            Decimal    @default(0.0) @map("cost_spent") @db.Decimal(10, 6)
   pollingIntervalMin   Int        @default(30) @map("polling_interval_minutes")
   lastActivityAt       DateTime?  @map("last_activity_at")
   createdAt            DateTime   @default(now()) @map("created_at")
@@ -193,6 +193,7 @@ model AuditLog {
   @@index([actorId])
   @@index([resourceType, resourceId])
   @@index([agentInstanceId])
+  @@index([timestamp])
   @@map("audit_logs")
 }
 
