@@ -117,3 +117,58 @@ const integrationCredentialSchemas: Record<string, z.ZodType> = {
 export function getCredentialSchema(integration: string): z.ZodType | null {
   return integrationCredentialSchemas[integration] ?? null;
 }
+
+// --- Skills Marketplace Schemas ---
+
+export const SKILL_CATEGORIES = [
+  "RESEARCH", "OUTREACH", "CONTENT", "CRM", "ANALYTICS", "MONITORING", "OTHER",
+] as const;
+
+export const SkillCategorySchema = z.enum(SKILL_CATEGORIES);
+
+export const ApprovalConfigSchema = z.object({
+  type: z.enum(["BINARY", "SELECTION", "COLLABORATIVE"]),
+  approverRoles: z.array(z.enum(["ADMIN", "OWNER"])).min(1),
+});
+export type ApprovalConfig = z.infer<typeof ApprovalConfigSchema>;
+
+const toolRefPattern = /^[a-z][\w-]*\.[a-zA-Z]\w*$/;
+
+const MonitoringConfigSchema = z.union([
+  z.string().min(1).max(100),
+  z.object({
+    intervalMinutes: z.number().int().positive(),
+    checkType: z.string().min(1).max(100),
+  }),
+]);
+
+export const CreateSkillSchema = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().min(1).max(500),
+  category: SkillCategorySchema,
+  tools: z.array(z.string().regex(toolRefPattern, "Tool must be 'adapter.method' format")).min(1).max(20),
+  promptTemplate: z.string().min(1).max(10000),
+  monitoringConfig: MonitoringConfigSchema.optional(),
+  approvalDefault: ApprovalConfigSchema.optional(),
+  estimatedDurationMinutes: z.number().int().positive().optional(),
+});
+export type CreateSkillInput = z.infer<typeof CreateSkillSchema>;
+
+export const UpdateSkillSchema = CreateSkillSchema.partial();
+export type UpdateSkillInput = z.infer<typeof UpdateSkillSchema>;
+
+const WorkflowSkillEntrySchema = z.object({
+  skillId: z.string().min(1),
+  approvalOverride: ApprovalConfigSchema.optional(),
+  rejectToSkillId: z.string().min(1).optional(),
+});
+
+export const CreateWorkflowSchema = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(500).optional(),
+  skills: z.array(WorkflowSkillEntrySchema).min(1).max(30),
+});
+export type CreateWorkflowInput = z.infer<typeof CreateWorkflowSchema>;
+
+export const UpdateWorkflowSchema = CreateWorkflowSchema;
+export type UpdateWorkflowInput = z.infer<typeof UpdateWorkflowSchema>;

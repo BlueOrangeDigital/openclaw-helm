@@ -31,6 +31,7 @@ model User {
   resolvedApprovals ApprovalRequest[]  @relation("ResolvedBy")
   approvedDocs      KnowledgeDocument[] @relation("DocApprovedBy")
   integrationCredentials IntegrationCredential[]
+  createdSkills          Skill[]                @relation("SkillCreatedBy")
 
   @@map("users")
 }
@@ -113,13 +114,13 @@ model WorkflowTemplate {
   codeRepoUrl      String?  @map("code_repository_url")
   codeCommitHash   String?  @map("code_commit_hash")
   stageDefinitions Json     @default("[]") @map("stage_definitions")
-  toolDependencies Json     @default("[]") @map("tool_dependencies")
   createdAt        DateTime @default(now()) @map("created_at")
   createdById      String   @map("created_by")
 
   createdBy      User            @relation("CreatedBy", fields: [createdById], references: [id])
   agentInstances AgentInstance[]
   personas       Persona[]
+  workflowSkills WorkflowSkill[]
 
   @@unique([name, version])
   @@map("workflow_templates")
@@ -183,7 +184,53 @@ model ApprovalRequest {
   @@map("approval_requests")
 }
 
-// Note: Skill model deferred to Tier 2 (Skills Marketplace)
+enum SkillCategory {
+  RESEARCH
+  OUTREACH
+  CONTENT
+  CRM
+  ANALYTICS
+  MONITORING
+  OTHER
+}
+
+model Skill {
+  id                       String        @id @default(cuid())
+  name                     String        @unique
+  description              String
+  category                 SkillCategory
+  tools                    Json          @default("[]")
+  promptTemplate           String        @map("prompt_template") @db.Text
+  monitoringConfig         Json?         @map("monitoring_config")
+  approvalDefault          Json?         @map("approval_default")
+  estimatedDurationMinutes Int?          @map("estimated_duration_minutes")
+  archived                 Boolean       @default(false)
+  createdById              String        @map("created_by")
+  createdAt                DateTime      @default(now()) @map("created_at")
+  updatedAt                DateTime      @updatedAt @map("updated_at")
+
+  createdBy      User            @relation("SkillCreatedBy", fields: [createdById], references: [id])
+  workflowSkills WorkflowSkill[]
+  rejectTargets  WorkflowSkill[] @relation("RejectToSkill")
+
+  @@map("skills")
+}
+
+model WorkflowSkill {
+  id                 String  @id @default(cuid())
+  workflowTemplateId String  @map("workflow_template_id")
+  skillId            String  @map("skill_id")
+  position           Int
+  approvalOverride   Json?   @map("approval_override")
+  rejectToSkillId    String? @map("reject_to_skill_id")
+
+  workflowTemplate WorkflowTemplate @relation(fields: [workflowTemplateId], references: [id], onDelete: Cascade)
+  skill            Skill            @relation(fields: [skillId], references: [id])
+  rejectToSkill    Skill?           @relation("RejectToSkill", fields: [rejectToSkillId], references: [id])
+
+  @@unique([workflowTemplateId, position])
+  @@map("workflow_skills")
+}
 
 enum KnowledgeSourceType {
   MANUAL

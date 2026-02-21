@@ -2,6 +2,7 @@ export interface StageDefinition {
   name: string;
   description: string;
   tools: string[];
+  promptTemplate?: string;
   approvalGate?: {
     type: "BINARY" | "SELECTION" | "COLLABORATIVE";
     approverRoles: string[];
