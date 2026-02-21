@@ -1,25 +1,30 @@
 import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
+import type { PrismaClient, IntegrationStatus } from "@prisma/client";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 
-// Default dev-only key (32 bytes hex-encoded = 64 hex chars)
-const DEFAULT_DEV_KEY =
-  "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
-
 export class CredentialStore {
-  private storage = new Map<string, string>();
   private encryptionKey: Buffer;
+  private prisma: PrismaClient;
 
-  constructor() {
-    const keyHex =
-      process.env.CREDENTIAL_ENCRYPTION_KEY ?? DEFAULT_DEV_KEY;
+  constructor(prisma: PrismaClient) {
+    this.prisma = prisma;
+
+    const keyHex = process.env.CREDENTIAL_ENCRYPTION_KEY;
+    if (!keyHex || !/^[0-9a-fA-F]{64}$/.test(keyHex)) {
+      throw new Error(
+        "CREDENTIAL_ENCRYPTION_KEY must be a 64-character hex string (32 bytes). " +
+          "Generate one with: openssl rand -hex 32"
+      );
+    }
     this.encryptionKey = Buffer.from(keyHex, "hex");
   }
 
   /**
    * Encrypts and stores credentials for a user/integration pair.
+   * Uses upsert to insert or update existing records.
    */
   async store(
     userId: string,
@@ -28,7 +33,22 @@ export class CredentialStore {
   ): Promise<void> {
     const plaintext = JSON.stringify(credentials);
     const encrypted = this.encrypt(plaintext);
-    this.storage.set(this.key(userId, integration), encrypted);
+
+    await this.prisma.integrationCredential.upsert({
+      where: {
+        userId_integration: { userId, integration },
+      },
+      update: {
+        encryptedCreds: encrypted,
+        status: "NOT_CONFIGURED",
+      },
+      create: {
+        userId,
+        integration,
+        encryptedCreds: encrypted,
+        status: "NOT_CONFIGURED",
+      },
+    });
   }
 
   /**
@@ -39,32 +59,49 @@ export class CredentialStore {
     userId: string,
     integration: string
   ): Promise<Record<string, string>> {
-    const encrypted = this.storage.get(this.key(userId, integration));
-    if (!encrypted) {
+    const record = await this.prisma.integrationCredential.findUnique({
+      where: {
+        userId_integration: { userId, integration },
+      },
+    });
+
+    if (!record) {
       throw new Error(
         `No credentials found for user "${userId}" integration "${integration}"`
       );
     }
-    const plaintext = this.decrypt(encrypted);
+
+    const plaintext = this.decrypt(record.encryptedCreds);
     return JSON.parse(plaintext);
   }
 
   /**
    * Removes credentials for a user/integration pair.
+   * Uses deleteMany so it does NOT throw on missing records.
    */
   async delete(userId: string, integration: string): Promise<void> {
-    this.storage.delete(this.key(userId, integration));
+    await this.prisma.integrationCredential.deleteMany({
+      where: { userId, integration },
+    });
   }
 
   /**
-   * Returns the raw encrypted storage value (for testing encryption).
+   * Updates the status of an integration credential.
    */
-  getRawStorage(userId: string, integration: string): string | undefined {
-    return this.storage.get(this.key(userId, integration));
-  }
-
-  private key(userId: string, integration: string): string {
-    return `${userId}:${integration}`;
+  async updateStatus(
+    userId: string,
+    integration: string,
+    status: IntegrationStatus
+  ): Promise<void> {
+    await this.prisma.integrationCredential.update({
+      where: {
+        userId_integration: { userId, integration },
+      },
+      data: {
+        status,
+        lastCheckedAt: new Date(),
+      },
+    });
   }
 
   private encrypt(plaintext: string): string {
