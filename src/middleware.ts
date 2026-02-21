@@ -51,6 +51,13 @@ export default auth((req) => {
     }
   }
 
+  // Protect /api/costs/* routes — require authentication
+  if (pathname.startsWith("/api/costs")) {
+    if (!req.auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
   return NextResponse.next();
 });
 

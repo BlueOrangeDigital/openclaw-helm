@@ -179,4 +179,31 @@ describe("middleware", () => {
       expect(NextResponse.json).not.toHaveBeenCalled();
     });
   });
+
+  describe("/api/costs routes", () => {
+    it("returns 401 for unauthenticated /api/costs", () => {
+      const req = createMockRequest("/api/costs", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("returns 401 for unauthenticated /api/costs/summary", () => {
+      const req = createMockRequest("/api/costs/summary", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated access to /api/costs", () => {
+      const req = createMockRequest("/api/costs", true);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
+    });
+  });
 });
