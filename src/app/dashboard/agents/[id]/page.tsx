@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { AgentControls } from "@/components/agent-controls";
 import { ActivityFeed } from "@/components/activity-feed";
+import { ThresholdConfig } from "@/components/threshold-config";
 
 const stateColors: Record<string, string> = {
   CREATED: "bg-gray-100 text-gray-800",
@@ -95,10 +96,20 @@ export default async function AgentDetailPage({
           </p>
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-gray-100">
             <div
-              className="h-full rounded-full bg-blue-500"
+              className={`h-full rounded-full ${
+                costPct >= Number(agent.costPauseThreshold) ? "bg-red-500" :
+                costPct >= Number(agent.costWarningThreshold) ? "bg-yellow-500" :
+                "bg-blue-500"
+              }`}
               style={{ width: `${costPct}%` }}
             />
           </div>
+          <ThresholdConfig
+            agentId={agent.id}
+            budget={budget}
+            warningThreshold={Number(agent.costWarningThreshold)}
+            pauseThreshold={Number(agent.costPauseThreshold)}
+          />
         </div>
 
         <div className="rounded-lg border border-gray-200 bg-white p-5">
