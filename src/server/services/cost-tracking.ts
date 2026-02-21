@@ -1,9 +1,10 @@
 import type { PrismaClient } from "@prisma/client";
 import { AgentState, Prisma } from "@prisma/client";
-import type { AgentLifecycleService } from "./agent-lifecycle";
+import { AgentLifecycleService } from "./agent-lifecycle";
 import type { SlackAdapter } from "../integrations/slack/adapter";
 import { eventEmitter } from "./event-emitter";
 import type { CostQueryInput } from "@/lib/validation";
+import { prisma } from "@/server/db/client";
 
 export type BudgetStatus = "ok" | "warning" | "exceeded";
 
@@ -336,3 +337,8 @@ export class CostTrackingService {
     }
   }
 }
+
+export const costTrackingService = new CostTrackingService(
+  prisma,
+  new AgentLifecycleService(prisma),
+);
