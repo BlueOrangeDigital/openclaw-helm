@@ -62,6 +62,12 @@ export type CreateAgentInput = z.infer<typeof CreateAgentSchema>;
 export type UpdateAgentStateInput = z.infer<typeof UpdateAgentStateSchema>;
 export type CreateApprovalInput = z.infer<typeof CreateApprovalSchema>;
 
+export const SendChatMessageSchema = z.object({
+  conversationId: z.string().optional(),
+  message: z.string().min(1).max(10000),
+});
+export type SendChatMessageInput = z.infer<typeof SendChatMessageSchema>;
+
 export const INTEGRATION_NAMES = [
   "slack", "apollo", "hubspot", "google", "google-analytics",
   "asana", "claude-code", "web-research",

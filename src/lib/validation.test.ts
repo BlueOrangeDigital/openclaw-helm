@@ -13,6 +13,7 @@ import {
   ApprovalConfigSchema,
   CreateSkillSchema,
   CreateWorkflowSchema,
+  SendChatMessageSchema,
 } from "./validation";
 
 describe("CreatePersonaSchema", () => {
@@ -483,5 +484,36 @@ describe("CreateWorkflowSchema", () => {
       skills: [{ skillId: "skill_1" }],
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("SendChatMessageSchema", () => {
+  it("accepts valid message with conversationId", () => {
+    const result = SendChatMessageSchema.safeParse({
+      conversationId: "abc123",
+      message: "Hello agent",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts valid message without conversationId", () => {
+    const result = SendChatMessageSchema.safeParse({
+      message: "Hello agent",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects empty message", () => {
+    const result = SendChatMessageSchema.safeParse({
+      message: "",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects message over 10000 chars", () => {
+    const result = SendChatMessageSchema.safeParse({
+      message: "a".repeat(10001),
+    });
+    expect(result.success).toBe(false);
   });
 });
