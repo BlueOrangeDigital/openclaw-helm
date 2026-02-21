@@ -1,0 +1,74 @@
+"use client";
+
+import { useState } from "react";
+
+interface CostTableProps {
+  title: string;
+  data: Record<string, unknown>[];
+  columns: { key: string; label: string; format?: (v: unknown) => string }[];
+}
+
+export function CostTable({ title, data, columns }: CostTableProps) {
+  const [sortKey, setSortKey] = useState(columns[0]?.key ?? "");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  const sorted = [...data].sort((a, b) => {
+    const aVal = a[sortKey];
+    const bVal = b[sortKey];
+    const cmp = typeof aVal === "number" && typeof bVal === "number"
+      ? aVal - bVal
+      : String(aVal).localeCompare(String(bVal));
+    return sortDir === "asc" ? cmp : -cmp;
+  });
+
+  const handleSort = (key: string) => {
+    if (sortKey === key) {
+      setSortDir(sortDir === "asc" ? "desc" : "asc");
+    } else {
+      setSortKey(key);
+      setSortDir("desc");
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-5">
+      <h3 className="mb-3 text-sm font-medium text-gray-500">{title}</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-gray-100">
+              {columns.map((col) => (
+                <th
+                  key={col.key}
+                  onClick={() => handleSort(col.key)}
+                  className="cursor-pointer px-3 py-2 font-medium text-gray-500 hover:text-gray-700"
+                >
+                  {col.label}
+                  {sortKey === col.key && (sortDir === "asc" ? " \u2191" : " \u2193")}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((row, i) => (
+              <tr key={i} className="border-b border-gray-50">
+                {columns.map((col) => (
+                  <td key={col.key} className="px-3 py-2 text-gray-700">
+                    {col.format ? col.format(row[col.key]) : String(row[col.key] ?? "")}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {sorted.length === 0 && (
+              <tr>
+                <td colSpan={columns.length} className="px-3 py-4 text-center text-gray-400">
+                  No data
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
