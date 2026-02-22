@@ -13,6 +13,14 @@ export interface StagePromptConfig {
   successCriteria?: string;
   knowledgeDocs: KnowledgeDocSnippet[];
   priorStageOutputs: Record<string, string>;
+  userProfile?: {
+    name: string;
+    title?: string;
+    company?: string;
+    tone?: string;
+    formalityLevel?: string;
+    preferredSignOff?: string;
+  } | null;
 }
 
 export function buildStageSystemPrompt(config: StagePromptConfig): string {
@@ -26,6 +34,7 @@ export function buildStageSystemPrompt(config: StagePromptConfig): string {
     successCriteria,
     knowledgeDocs,
     priorStageOutputs,
+    userProfile,
   } = config;
 
   const description = (personalityConfig.description as string) ?? "";
@@ -33,6 +42,32 @@ export function buildStageSystemPrompt(config: StagePromptConfig): string {
 
   // Identity
   sections.push(`You are ${personaName}.${description ? ` ${description}` : ""}`);
+
+  // User identity
+  if (userProfile) {
+    const parts: string[] = [`Write on behalf of ${userProfile.name}`];
+    if (userProfile.title && userProfile.company) {
+      parts.push(`, ${userProfile.title} at ${userProfile.company}`);
+    } else if (userProfile.title) {
+      parts.push(`, ${userProfile.title}`);
+    } else if (userProfile.company) {
+      parts.push(` at ${userProfile.company}`);
+    }
+    parts.push(".");
+
+    const styleParts: string[] = [];
+    if (userProfile.tone) styleParts.push(userProfile.tone);
+    if (userProfile.formalityLevel) styleParts.push(userProfile.formalityLevel);
+    if (styleParts.length > 0) {
+      parts.push(` Match their communication style: ${styleParts.join(", ")}.`);
+    }
+
+    if (userProfile.preferredSignOff) {
+      parts.push(` Use sign-off: ${userProfile.preferredSignOff}.`);
+    }
+
+    sections.push(`<user-identity>\n${parts.join("")}\n</user-identity>`);
+  }
 
   // Current stage
   sections.push(`## Current Stage: ${stageName}\n\n${stageDescription}`);

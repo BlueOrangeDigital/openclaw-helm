@@ -85,3 +85,37 @@ describe("buildStageSystemPrompt", () => {
     expect(prompt).not.toContain("Context from Prior Stages");
   });
 });
+
+describe("user identity injection", () => {
+  it("includes user identity directive when userProfile is provided", () => {
+    const result = buildStageSystemPrompt({
+      ...baseConfig,
+      userProfile: {
+        name: "Josh",
+        title: "CEO",
+        company: "Blue Orange Digital",
+        tone: "professional",
+        formalityLevel: "semi-formal",
+        preferredSignOff: "Best, Josh",
+      },
+    });
+    expect(result).toContain("<user-identity>");
+    expect(result).toContain("Write on behalf of Josh");
+    expect(result).toContain("CEO");
+    expect(result).toContain("Blue Orange Digital");
+    expect(result).toContain("</user-identity>");
+  });
+
+  it("omits user identity when userProfile is null", () => {
+    const result = buildStageSystemPrompt({
+      ...baseConfig,
+      userProfile: null,
+    });
+    expect(result).not.toContain("<user-identity>");
+  });
+
+  it("omits user identity when userProfile is undefined", () => {
+    const result = buildStageSystemPrompt(baseConfig);
+    expect(result).not.toContain("<user-identity>");
+  });
+});
