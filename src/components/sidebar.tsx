@@ -13,6 +13,7 @@ import {
   Puzzle,
   GitBranch,
   DollarSign,
+  UserCog,
 } from "lucide-react";
 
 const navItems = [
@@ -25,6 +26,7 @@ const navItems = [
   { href: "/dashboard/costs", label: "Costs", icon: DollarSign },
   { href: "/dashboard/audit", label: "Audit Log", icon: FileText },
   { href: "/dashboard/integrations", label: "Integrations", icon: Settings },
+  { href: "/dashboard/settings/profile", label: "Settings", icon: UserCog },
 ];
 
 export function Sidebar() {
