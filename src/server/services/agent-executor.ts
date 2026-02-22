@@ -24,8 +24,13 @@ export class AgentExecutor {
       where: { id: agentId },
       include: {
         workflowTemplate: true,
-        persona: true,
+        persona: { include: { owner: { select: { name: true, email: true } } } },
       },
+    });
+
+    // 1b. Fetch user profile for personalization
+    const userProfile = await this.prisma.userProfile.findUnique({
+      where: { userId: agent.persona.ownerUserId },
     });
 
     // 2. Skip if not RUNNING
@@ -69,6 +74,14 @@ export class AgentExecutor {
         successCriteria: stage.successCriteria,
         knowledgeDocs,
         priorStageOutputs,
+        userProfile: userProfile ? {
+          name: agent.persona.owner?.name ?? agent.persona.owner?.email ?? "User",
+          title: userProfile.title ?? undefined,
+          company: userProfile.company ?? undefined,
+          tone: userProfile.tone ?? undefined,
+          formalityLevel: userProfile.formalityLevel ?? undefined,
+          preferredSignOff: userProfile.preferredSignOff ?? undefined,
+        } : undefined,
       });
 
       // 8. Build user prompt

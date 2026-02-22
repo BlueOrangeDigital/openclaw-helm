@@ -17,6 +17,9 @@ describe("AgentExecutor", () => {
     auditLog: {
       create: vi.fn(),
     },
+    userProfile: {
+      findUnique: vi.fn(),
+    },
   };
 
   const mockWorkflowEngine = {
@@ -50,6 +53,7 @@ describe("AgentExecutor", () => {
       name: "Mikey",
       ownerUserId: "user-1",
       personalityConfig: { description: "A BDR agent" },
+      owner: { name: "Test User", email: "test@example.com" },
     },
     workflowTemplate: {
       id: "wf-1",
@@ -84,6 +88,7 @@ describe("AgentExecutor", () => {
     );
     mockPrisma.agentInstance.update.mockResolvedValue({});
     mockPrisma.auditLog.create.mockResolvedValue({});
+    mockPrisma.userProfile.findUnique.mockResolvedValue(null);
   });
 
   it("skips when agent is not RUNNING", async () => {
