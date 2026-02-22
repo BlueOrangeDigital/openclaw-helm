@@ -4,8 +4,6 @@ import {
   UpdateProfileSchema,
   WritingStyleRequestSchema,
   INDUSTRY_OPTIONS,
-  TONE_OPTIONS,
-  FORMALITY_OPTIONS,
 } from "./validation";
 
 describe("CreateProfileSchema", () => {
