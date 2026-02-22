@@ -1,12 +1,16 @@
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
+import { CampaignSummaryService } from "@/server/services/campaign-summary";
+import { CampaignOverview } from "@/components/campaign-overview";
 import { ActivityFeed } from "@/components/activity-feed";
 
 export default async function DashboardOverview() {
-  await requireAuth();
+  const session = await requireAuth();
+  const campaignService = new CampaignSummaryService(prisma);
 
-  const [running, blocked, paused, pendingApprovals, recentLogs] =
+  const [campaigns, running, blocked, paused, pendingApprovals, recentLogs] =
     await Promise.all([
+      campaignService.getActiveCampaigns(session.user.id),
       prisma.agentInstance.count({ where: { state: "RUNNING" } }),
       prisma.agentInstance.count({ where: { state: "BLOCKED" } }),
       prisma.agentInstance.count({ where: { state: "PAUSED" } }),
@@ -46,6 +50,10 @@ export default async function DashboardOverview() {
             </p>
           </div>
         ))}
+      </div>
+
+      <div className="mb-8">
+        <CampaignOverview campaigns={campaigns} />
       </div>
 
       <div className="rounded-lg border border-gray-200 bg-white p-5">
