@@ -10,6 +10,7 @@ vi.mock("@/server/db/client", () => ({
     chatConversation: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
     chatMessage: { create: vi.fn(), findMany: vi.fn() },
     integrationCredential: { findMany: vi.fn() },
+    userProfile: { findUnique: vi.fn() },
   },
 }));
 
@@ -39,6 +40,12 @@ vi.mock("@/server/integrations/registry-setup", () => ({
 vi.mock("@/server/integrations/credential-store", () => ({
   CredentialStore: class MockCredentialStore {
     retrieve = vi.fn().mockResolvedValue({});
+  },
+}));
+
+vi.mock("@/server/services/campaign-summary", () => ({
+  CampaignSummaryService: class MockCampaignSummaryService {
+    getActiveCampaigns = vi.fn().mockResolvedValue([]);
   },
 }));
 
@@ -78,6 +85,7 @@ describe("POST /api/agents/[id]/chat", () => {
     vi.mocked(prisma.chatMessage.create).mockResolvedValue({} as never);
     vi.mocked(prisma.chatMessage.findMany).mockResolvedValue([] as never);
     vi.mocked(prisma.integrationCredential.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.userProfile.findUnique).mockResolvedValue(null as never);
   });
 
   it("returns 400 for empty message", async () => {

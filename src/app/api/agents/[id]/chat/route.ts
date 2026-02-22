@@ -9,6 +9,7 @@ import { CredentialStore } from "@/server/integrations/credential-store";
 import { ToolProvider } from "@/server/agents/tool-provider";
 import { WorkflowEngine } from "@/server/services/workflow-engine";
 import { CostTrackingService } from "@/server/services/cost-tracking";
+import { CampaignSummaryService } from "@/server/services/campaign-summary";
 import { AgentLifecycleService } from "@/server/services/agent-lifecycle";
 import { ApprovalService } from "@/server/services/approval";
 import { AgentExecutor } from "@/server/services/agent-executor";
@@ -99,6 +100,18 @@ export async function POST(
     ) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+
+    // Fetch user profile for identity injection
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId: session.user.id },
+    });
+
+    // Fetch active campaigns for campaign awareness
+    const campaignSummaryService = new CampaignSummaryService(prisma);
+    const activeCampaigns = await campaignSummaryService.getActiveCampaigns(
+      session.user.id,
+      id, // exclude current agent
+    );
 
     // Get or create conversation
     let conversationId = parsed.data.conversationId;
@@ -237,6 +250,18 @@ export async function POST(
         : undefined,
       priorStageOutputs:
         Object.keys(priorStageOutputs).length > 0 ? priorStageOutputs : undefined,
+      userProfile: userProfile ? {
+        name: session.user.name ?? session.user.email ?? "User",
+        title: userProfile.title ?? undefined,
+        company: userProfile.company ?? undefined,
+        companyDescription: userProfile.companyDescription ?? undefined,
+        tone: userProfile.tone ?? undefined,
+        formalityLevel: userProfile.formalityLevel ?? undefined,
+        preferredSignOff: userProfile.preferredSignOff ?? undefined,
+        writingStyleSummary: userProfile.writingStyleSummary ?? undefined,
+      } : undefined,
+      activeCampaigns,
+      isFirstMessage: !parsed.data.conversationId,
     });
 
     // Create streaming response
