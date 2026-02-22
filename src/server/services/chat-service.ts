@@ -122,15 +122,14 @@ export class ChatService {
     } else {
       const conversationData: Record<string, unknown> = {
         userId,
+        personaId,
         title: message.slice(0, 100),
       };
       if (agentInstanceId) {
         conversationData.agentInstanceId = agentInstanceId;
-      } else {
-        conversationData.personaId = personaId;
       }
       const conversation = await this.prisma.chatConversation.create({
-        data: conversationData as { userId: string; title: string; agentInstanceId?: string; personaId?: string },
+        data: conversationData as { userId: string; personaId: string; title: string; agentInstanceId?: string },
       });
       conversationId = conversation.id;
     }
