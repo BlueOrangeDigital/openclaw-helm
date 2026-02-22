@@ -110,7 +110,7 @@ describe("buildChatSystemPrompt", () => {
     expect(prompt).toContain("Follow these specific instructions for the stage.");
   });
 
-  it("includes workflow-vs-independent task instructions when stage definition present", () => {
+  it("includes greeting instructions when stage definition present", () => {
     const prompt = buildChatSystemPrompt({
       personaName: "Agent",
       personalityConfig: {},
@@ -123,9 +123,9 @@ describe("buildChatSystemPrompt", () => {
         tools: [],
       },
     });
-    expect(prompt).toContain("ask the user");
-    expect(prompt).toContain("workflow stage");
-    expect(prompt).toContain("independent");
+    expect(prompt).toContain("Greet the user by name");
+    expect(prompt).toContain("ask what they'd like to work on");
+    expect(prompt).toContain("start_workflow_stage");
   });
 
   it("includes prior stage outputs when provided", () => {
@@ -161,5 +161,209 @@ describe("buildChatSystemPrompt", () => {
     expect(prompt).toContain("Workflow");
     expect(prompt).toContain("slack");
     expect(prompt).not.toContain("start_workflow_stage");
+  });
+
+  describe("user identity injection", () => {
+    it("includes user identity block when userProfile is provided", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: null,
+        connectedIntegrations: [],
+        userProfile: {
+          name: "Josh",
+          title: "CEO",
+          company: "Blue Orange Digital",
+          companyDescription: "AI consulting firm",
+          tone: "professional",
+          formalityLevel: "semi-formal",
+          preferredSignOff: "Best, Josh",
+          writingStyleSummary: "Direct and concise",
+        },
+      });
+      expect(result).toContain("<user-identity>");
+      expect(result).toContain("Josh");
+      expect(result).toContain("CEO");
+      expect(result).toContain("Blue Orange Digital");
+      expect(result).toContain("Direct and concise");
+      expect(result).toContain("</user-identity>");
+    });
+
+    it("omits user identity block when userProfile is null", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: null,
+        connectedIntegrations: [],
+        userProfile: null,
+      });
+      expect(result).not.toContain("<user-identity>");
+    });
+
+    it("omits user identity block when userProfile is undefined", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: null,
+        connectedIntegrations: [],
+      });
+      expect(result).not.toContain("<user-identity>");
+    });
+
+    it("omits null fields from user identity block", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: null,
+        connectedIntegrations: [],
+        userProfile: {
+          name: "Josh",
+          title: "CEO",
+        },
+      });
+      expect(result).toContain("Josh");
+      expect(result).toContain("CEO");
+      expect(result).not.toContain("undefined");
+      expect(result).not.toContain("null");
+    });
+  });
+
+  describe("campaign awareness injection", () => {
+    it("includes active campaigns block when campaigns are provided", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: "icp_research",
+        connectedIntegrations: [],
+        activeCampaigns: [
+          {
+            agentId: "a1",
+            agentName: "Hunter",
+            workflowName: "ABM BDR",
+            currentStage: "asset_creation",
+            stageNumber: 3,
+            totalStages: 8,
+            state: "RUNNING",
+            pendingApprovals: 0,
+            lastActivityAt: new Date(),
+          },
+        ],
+      });
+      expect(result).toContain("<active-campaigns>");
+      expect(result).toContain("Hunter");
+      expect(result).toContain("Stage 3 of 8");
+      expect(result).toContain("</active-campaigns>");
+    });
+
+    it("omits campaign block when activeCampaigns is empty", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: null,
+        connectedIntegrations: [],
+        activeCampaigns: [],
+      });
+      expect(result).not.toContain("<active-campaigns>");
+    });
+
+    it("omits campaign block when activeCampaigns is undefined", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: null,
+        connectedIntegrations: [],
+      });
+      expect(result).not.toContain("<active-campaigns>");
+    });
+  });
+
+  describe("unified greeting instructions", () => {
+    it("includes first-message greeting with campaigns when stageDefinition and campaigns are present", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: "icp_research",
+        connectedIntegrations: [],
+        isFirstMessage: true,
+        stageDefinition: {
+          name: "icp_research",
+          description: "Research",
+          tools: [],
+        },
+        activeCampaigns: [
+          {
+            agentId: "a1",
+            agentName: "Other",
+            workflowName: "ABM",
+            currentStage: "s1",
+            stageNumber: 1,
+            totalStages: 3,
+            state: "RUNNING",
+            pendingApprovals: 0,
+            lastActivityAt: new Date(),
+          },
+        ],
+      });
+      expect(result).toContain("Greet the user by name");
+      expect(result).toContain("check on other campaigns");
+    });
+
+    it("uses simple greeting when no active campaigns", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: "icp_research",
+        connectedIntegrations: [],
+        isFirstMessage: true,
+        stageDefinition: {
+          name: "icp_research",
+          description: "Research",
+          tools: [],
+        },
+        activeCampaigns: [],
+      });
+      expect(result).toContain("ask what they'd like to work on");
+      expect(result).not.toContain("check on other campaigns");
+    });
+
+    it("uses continuation instructions when not the first message", () => {
+      const result = buildChatSystemPrompt({
+        personaName: "Scout",
+        personalityConfig: {},
+        workflowName: "ABM BDR",
+        currentStage: "icp_research",
+        connectedIntegrations: [],
+        isFirstMessage: false,
+        stageDefinition: {
+          name: "icp_research",
+          description: "Research",
+          tools: [],
+        },
+        activeCampaigns: [
+          {
+            agentId: "a1",
+            agentName: "Other",
+            workflowName: "ABM",
+            currentStage: "s1",
+            stageNumber: 1,
+            totalStages: 3,
+            state: "RUNNING",
+            pendingApprovals: 0,
+            lastActivityAt: new Date(),
+          },
+        ],
+      });
+      expect(result).toContain("Continue the conversation naturally");
+      expect(result).not.toContain("Greet the user by name");
+    });
   });
 });
