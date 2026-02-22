@@ -57,7 +57,7 @@ export class ChatService {
     let workflowTemplateId: string = "";
     let currentStage: string | null = null;
     let stageContext: Record<string, { output?: string }> = {};
-    let agentId: string | null = agentInstanceId;
+    const agentId: string | null = agentInstanceId;
 
     if (agentInstanceId) {
       // Agent-based chat: load agent with persona and workflow
@@ -186,7 +186,7 @@ export class ChatService {
 
     // Get stage info for prompt (only for agent-based chat)
     let stageDefinition: StageDefinition | undefined;
-    let priorStageOutputs: Record<string, string> = {};
+    const priorStageOutputs: Record<string, string> = {};
 
     if (agentInstanceId) {
       try {
@@ -268,7 +268,7 @@ export class ChatService {
     let totalOutput = 0;
     const toolCalls: { name: string; input: Record<string, unknown>; result: unknown }[] = [];
     let fullText = "";
-    let currentMessages = [...messages];
+    const currentMessages = [...messages];
 
     for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
       const response = await anthropic.messages.create({
