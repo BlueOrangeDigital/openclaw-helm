@@ -71,4 +71,95 @@ describe("buildChatSystemPrompt", () => {
     });
     expect(prompt).toContain("You are Agent");
   });
+
+  it("includes stage definition details when provided", () => {
+    const prompt = buildChatSystemPrompt({
+      personaName: "Agent",
+      personalityConfig: {},
+      workflowName: "ABM Campaign",
+      currentStage: "icp_research",
+      connectedIntegrations: [],
+      stageDefinition: {
+        name: "icp_research",
+        description: "Research ideal customer profiles",
+        tools: ["slack.postMessage", "asana.createTask"],
+        successCriteria: "ICP document created",
+      },
+    });
+    expect(prompt).toContain("Research ideal customer profiles");
+    expect(prompt).toContain("slack.postMessage");
+    expect(prompt).toContain("asana.createTask");
+    expect(prompt).toContain("ICP document created");
+    expect(prompt).toContain("start_workflow_stage");
+  });
+
+  it("includes prompt template when provided in stage definition", () => {
+    const prompt = buildChatSystemPrompt({
+      personaName: "Agent",
+      personalityConfig: {},
+      workflowName: "Workflow",
+      currentStage: "stage1",
+      connectedIntegrations: [],
+      stageDefinition: {
+        name: "stage1",
+        description: "Do stuff",
+        tools: [],
+        promptTemplate: "Follow these specific instructions for the stage.",
+      },
+    });
+    expect(prompt).toContain("Follow these specific instructions for the stage.");
+  });
+
+  it("includes workflow-vs-independent task instructions when stage definition present", () => {
+    const prompt = buildChatSystemPrompt({
+      personaName: "Agent",
+      personalityConfig: {},
+      workflowName: "Workflow",
+      currentStage: "stage1",
+      connectedIntegrations: [],
+      stageDefinition: {
+        name: "stage1",
+        description: "Do stuff",
+        tools: [],
+      },
+    });
+    expect(prompt).toContain("ask the user");
+    expect(prompt).toContain("workflow stage");
+    expect(prompt).toContain("independent");
+  });
+
+  it("includes prior stage outputs when provided", () => {
+    const prompt = buildChatSystemPrompt({
+      personaName: "Agent",
+      personalityConfig: {},
+      workflowName: "Workflow",
+      currentStage: "stage2",
+      connectedIntegrations: [],
+      stageDefinition: {
+        name: "stage2",
+        description: "Build on prior work",
+        tools: [],
+      },
+      priorStageOutputs: {
+        stage1: "Completed ICP research with 3 profiles identified.",
+      },
+    });
+    expect(prompt).toContain("stage1");
+    expect(prompt).toContain("Completed ICP research with 3 profiles identified.");
+  });
+
+  it("works without stageDefinition (backward compatibility)", () => {
+    const prompt = buildChatSystemPrompt({
+      personaName: "Agent",
+      personalityConfig: { description: "Helpful agent" },
+      workflowName: "Workflow",
+      currentStage: "stage1",
+      connectedIntegrations: ["slack"],
+    });
+    expect(prompt).toContain("You are Agent");
+    expect(prompt).toContain("Helpful agent");
+    expect(prompt).toContain("Workflow");
+    expect(prompt).toContain("slack");
+    expect(prompt).not.toContain("start_workflow_stage");
+  });
 });
