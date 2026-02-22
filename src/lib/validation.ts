@@ -195,3 +195,42 @@ export const UpdateAgentThresholdsSchema = z.object({
   costPauseThreshold: z.number().min(1).max(200).optional(),
 });
 export type UpdateAgentThresholdsInput = z.infer<typeof UpdateAgentThresholdsSchema>;
+
+// --- User Profile ---
+
+export const INDUSTRY_OPTIONS = [
+  "Technology",
+  "Consulting",
+  "Healthcare",
+  "Finance",
+  "Retail",
+  "Manufacturing",
+  "Education",
+  "Media",
+  "Real Estate",
+  "Other",
+] as const;
+
+export const TONE_OPTIONS = ["professional", "casual", "friendly", "authoritative"] as const;
+
+export const FORMALITY_OPTIONS = ["casual", "semi-formal", "formal"] as const;
+
+export const CreateProfileSchema = z.object({
+  title: z.string().max(100).optional(),
+  company: z.string().max(200).optional(),
+  companyDescription: z.string().max(2000).optional(),
+  industry: z.enum(INDUSTRY_OPTIONS).optional(),
+  tone: z.enum(TONE_OPTIONS).optional(),
+  formalityLevel: z.enum(FORMALITY_OPTIONS).optional(),
+  preferredSignOff: z.string().max(200).optional(),
+});
+
+export const UpdateProfileSchema = CreateProfileSchema;
+
+export const WritingStyleRequestSchema = z.object({
+  samples: z.array(z.string().min(1).max(3000)).min(1).max(5),
+});
+
+export type CreateProfileInput = z.infer<typeof CreateProfileSchema>;
+export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
+export type WritingStyleRequest = z.infer<typeof WritingStyleRequestSchema>;
