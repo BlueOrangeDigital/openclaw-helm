@@ -2,8 +2,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
 // Hoist mocks so they're available before module imports
-const { mockAuth } = vi.hoisted(() => {
-  return { mockAuth: vi.fn() };
+const { mockAuth, mockSlackArchive, mockSlackManifestDeleteApp, mockCredentialDecrypt } = vi.hoisted(() => {
+  return {
+    mockAuth: vi.fn(),
+    mockSlackArchive: vi.fn().mockResolvedValue({}),
+    mockSlackManifestDeleteApp: vi.fn().mockResolvedValue(undefined),
+    mockCredentialDecrypt: vi.fn((val: string) => `decrypted:${val}`),
+  };
 });
 
 vi.mock("next-auth", () => {
@@ -34,7 +39,28 @@ vi.mock("@/server/db/client", () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
+    slackApp: {
+      findUnique: vi.fn(),
+    },
     user: { findUnique: vi.fn() },
+  },
+}));
+
+vi.mock("@slack/web-api", () => ({
+  WebClient: class {
+    conversations = { archive: mockSlackArchive };
+  },
+}));
+
+vi.mock("@/server/integrations/credential-store", () => ({
+  CredentialStore: class {
+    decrypt = mockCredentialDecrypt;
+  },
+}));
+
+vi.mock("@/server/services/slack-manifest", () => ({
+  SlackManifestService: class {
+    deleteApp = mockSlackManifestDeleteApp;
   },
 }));
 
@@ -373,5 +399,75 @@ describe("DELETE /api/personas/[id]", () => {
       params: Promise.resolve({ id: "persona_1" }),
     });
     expect(response.status).toBe(401);
+  });
+
+  it("cleans up Slack app and archives channel when SlackApp is ACTIVE", async () => {
+    mockAuth.mockResolvedValueOnce(ownerSession);
+    vi.mocked(prisma.persona.findUnique).mockResolvedValueOnce(mockPersona as never);
+    vi.mocked((prisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValueOnce({
+      id: "sa-1",
+      personaId: "persona_1",
+      slackAppId: "A_SLACK_APP",
+      status: "ACTIVE",
+      botToken: "encrypted-bot-token",
+      channelId: "C_CHANNEL",
+    });
+    vi.mocked(prisma.persona.delete).mockResolvedValueOnce(mockPersona as never);
+
+    const request = new NextRequest("http://localhost/api/personas/persona_1", {
+      method: "DELETE",
+    });
+
+    const response = await DELETE(request, {
+      params: Promise.resolve({ id: "persona_1" }),
+    });
+    expect(response.status).toBe(200);
+    expect(mockSlackArchive).toHaveBeenCalledWith({ channel: "C_CHANNEL" });
+    expect(mockSlackManifestDeleteApp).toHaveBeenCalledWith("sa-1");
+    expect(prisma.persona.delete).toHaveBeenCalledWith({ where: { id: "persona_1" } });
+  });
+
+  it("proceeds normally when no SlackApp exists", async () => {
+    mockAuth.mockResolvedValueOnce(ownerSession);
+    vi.mocked(prisma.persona.findUnique).mockResolvedValueOnce(mockPersona as never);
+    vi.mocked((prisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValueOnce(null);
+    vi.mocked(prisma.persona.delete).mockResolvedValueOnce(mockPersona as never);
+
+    const request = new NextRequest("http://localhost/api/personas/persona_1", {
+      method: "DELETE",
+    });
+
+    const response = await DELETE(request, {
+      params: Promise.resolve({ id: "persona_1" }),
+    });
+    expect(response.status).toBe(200);
+    expect(mockSlackArchive).not.toHaveBeenCalled();
+    expect(mockSlackManifestDeleteApp).not.toHaveBeenCalled();
+    expect(prisma.persona.delete).toHaveBeenCalledWith({ where: { id: "persona_1" } });
+  });
+
+  it("proceeds with deletion even if Slack cleanup fails", async () => {
+    mockAuth.mockResolvedValueOnce(ownerSession);
+    vi.mocked(prisma.persona.findUnique).mockResolvedValueOnce(mockPersona as never);
+    vi.mocked((prisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValueOnce({
+      id: "sa-1",
+      personaId: "persona_1",
+      slackAppId: "A_SLACK_APP",
+      status: "ACTIVE",
+      botToken: "encrypted-bot-token",
+      channelId: "C_CHANNEL",
+    });
+    mockSlackArchive.mockRejectedValueOnce(new Error("Slack API error"));
+    vi.mocked(prisma.persona.delete).mockResolvedValueOnce(mockPersona as never);
+
+    const request = new NextRequest("http://localhost/api/personas/persona_1", {
+      method: "DELETE",
+    });
+
+    const response = await DELETE(request, {
+      params: Promise.resolve({ id: "persona_1" }),
+    });
+    expect(response.status).toBe(200);
+    expect(prisma.persona.delete).toHaveBeenCalledWith({ where: { id: "persona_1" } });
   });
 });

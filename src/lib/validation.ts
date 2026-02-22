@@ -234,3 +234,44 @@ export const WritingStyleRequestSchema = z.object({
 export type CreateProfileInput = z.infer<typeof CreateProfileSchema>;
 export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
 export type WritingStyleRequest = z.infer<typeof WritingStyleRequestSchema>;
+
+// --- Slack Persona App Schemas ---
+
+// Slack workspace configuration
+export const SlackWorkspaceConfigSchema = z.object({
+  configToken: z.string().min(1, "Config token is required"),
+  refreshToken: z.string().min(1, "Refresh token is required"),
+});
+export type SlackWorkspaceConfig = z.infer<typeof SlackWorkspaceConfigSchema>;
+
+// Slack OAuth callback
+export const SlackOAuthCallbackSchema = z.object({
+  code: z.string().min(1),
+  state: z.string().min(1),
+});
+export type SlackOAuthCallback = z.infer<typeof SlackOAuthCallbackSchema>;
+
+// Slack Events API payload
+const SlackMessageEventSchema = z.object({
+  type: z.literal("message"),
+  user: z.string(),
+  text: z.string(),
+  channel: z.string(),
+  ts: z.string(),
+  thread_ts: z.string().optional(),
+  bot_id: z.string().optional(),
+});
+
+export const SlackEventPayloadSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("url_verification"),
+    challenge: z.string(),
+  }),
+  z.object({
+    type: z.literal("event_callback"),
+    api_app_id: z.string(),
+    team_id: z.string(),
+    event: SlackMessageEventSchema,
+  }),
+]);
+export type SlackEventPayload = z.infer<typeof SlackEventPayloadSchema>;
