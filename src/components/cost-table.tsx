@@ -2,10 +2,35 @@
 
 import { useState } from "react";
 
+type FormatType = "currency" | "percent" | "number";
+
+interface CostTableColumn {
+  key: string;
+  label: string;
+  format?: FormatType;
+}
+
 interface CostTableProps {
   title: string;
   data: Record<string, unknown>[];
-  columns: { key: string; label: string; format?: (v: unknown) => string }[];
+  columns: CostTableColumn[];
+}
+
+function formatValue(value: unknown, format?: FormatType): string {
+  if (value == null) return "";
+  if (!format) return String(value);
+  const num = Number(value);
+  if (isNaN(num)) return String(value);
+  switch (format) {
+    case "currency":
+      return `$${num.toFixed(2)}`;
+    case "percent":
+      return `${num.toFixed(0)}%`;
+    case "number":
+      return num.toLocaleString();
+    default:
+      return String(value);
+  }
 }
 
 export function CostTable({ title, data, columns }: CostTableProps) {
@@ -15,9 +40,10 @@ export function CostTable({ title, data, columns }: CostTableProps) {
   const sorted = [...data].sort((a, b) => {
     const aVal = a[sortKey];
     const bVal = b[sortKey];
-    const cmp = typeof aVal === "number" && typeof bVal === "number"
-      ? aVal - bVal
-      : String(aVal).localeCompare(String(bVal));
+    const cmp =
+      typeof aVal === "number" && typeof bVal === "number"
+        ? aVal - bVal
+        : String(aVal).localeCompare(String(bVal));
     return sortDir === "asc" ? cmp : -cmp;
   });
 
@@ -44,7 +70,7 @@ export function CostTable({ title, data, columns }: CostTableProps) {
                   className="cursor-pointer px-3 py-2 font-medium text-gray-500 hover:text-gray-700"
                 >
                   {col.label}
-                  {sortKey === col.key && (sortDir === "asc" ? " \u2191" : " \u2193")}
+                  {sortKey === col.key && (sortDir === "asc" ? " ↑" : " ↓")}
                 </th>
               ))}
             </tr>
@@ -54,14 +80,17 @@ export function CostTable({ title, data, columns }: CostTableProps) {
               <tr key={i} className="border-b border-gray-50">
                 {columns.map((col) => (
                   <td key={col.key} className="px-3 py-2 text-gray-700">
-                    {col.format ? col.format(row[col.key]) : String(row[col.key] ?? "")}
+                    {formatValue(row[col.key], col.format)}
                   </td>
                 ))}
               </tr>
             ))}
             {sorted.length === 0 && (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-4 text-center text-gray-400">
+                <td
+                  colSpan={columns.length}
+                  className="px-3 py-4 text-center text-gray-400"
+                >
                   No data
                 </td>
               </tr>

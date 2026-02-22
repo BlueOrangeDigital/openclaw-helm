@@ -60,21 +60,9 @@ export default async function CostsPage() {
     { key: "name", label: "Agent" },
     { key: "workflow", label: "Workflow" },
     { key: "state", label: "State" },
-    {
-      key: "spent",
-      label: "Spent",
-      format: (v: unknown) => `$${(v as number).toFixed(2)}`,
-    },
-    {
-      key: "budget",
-      label: "Budget",
-      format: (v: unknown) => `$${(v as number).toFixed(2)}`,
-    },
-    {
-      key: "utilization",
-      label: "Utilization",
-      format: (v: unknown) => `${(v as number).toFixed(0)}%`,
-    },
+    { key: "spent", label: "Spent", format: "currency" as const },
+    { key: "budget", label: "Budget", format: "currency" as const },
+    { key: "utilization", label: "Utilization", format: "percent" as const },
   ];
 
   // Team costs for admin view
@@ -91,17 +79,9 @@ export default async function CostsPage() {
 
   const teamColumns = [
     { key: "name", label: "User" },
-    {
-      key: "totalCost",
-      label: "Total Cost",
-      format: (v: unknown) => `$${(v as number).toFixed(2)}`,
-    },
+    { key: "totalCost", label: "Total Cost", format: "currency" as const },
     { key: "agentCount", label: "Agents" },
-    {
-      key: "avgCostPerAgent",
-      label: "Avg Cost/Agent",
-      format: (v: unknown) => `$${(v as number).toFixed(2)}`,
-    },
+    { key: "avgCostPerAgent", label: "Avg Cost/Agent", format: "currency" as const },
   ];
 
   return (
