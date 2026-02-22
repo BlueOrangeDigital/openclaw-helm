@@ -58,6 +58,13 @@ export default auth((req) => {
     }
   }
 
+  // Protect /api/drive-sync/* routes — require authentication
+  if (pathname.startsWith("/api/drive-sync")) {
+    if (!req.auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
   return NextResponse.next();
 });
 
