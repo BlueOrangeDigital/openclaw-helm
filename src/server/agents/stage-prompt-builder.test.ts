@@ -1,0 +1,87 @@
+import { describe, it, expect } from "vitest";
+import { buildStageSystemPrompt, type StagePromptConfig } from "./stage-prompt-builder";
+
+const baseConfig: StagePromptConfig = {
+  personaName: "Mikey",
+  personalityConfig: { description: "A friendly BDR agent" },
+  stageName: "Research",
+  stageDescription: "Research target accounts and identify key contacts",
+  promptTemplate: "Find decision-makers at {{company}} using Apollo.",
+  tools: ["apollo.searchPeople", "apollo.enrichCompany"],
+  successCriteria: "At least 3 contacts identified per account",
+  knowledgeDocs: [],
+  priorStageOutputs: {},
+};
+
+describe("buildStageSystemPrompt", () => {
+  it("includes persona name and description", () => {
+    const prompt = buildStageSystemPrompt(baseConfig);
+    expect(prompt).toContain("You are Mikey.");
+    expect(prompt).toContain("A friendly BDR agent");
+  });
+
+  it("includes stage name and description", () => {
+    const prompt = buildStageSystemPrompt(baseConfig);
+    expect(prompt).toContain("Research");
+    expect(prompt).toContain("Research target accounts and identify key contacts");
+  });
+
+  it("includes prompt template as instructions", () => {
+    const prompt = buildStageSystemPrompt(baseConfig);
+    expect(prompt).toContain("Find decision-makers at {{company}} using Apollo.");
+  });
+
+  it("includes available tools", () => {
+    const prompt = buildStageSystemPrompt(baseConfig);
+    expect(prompt).toContain("apollo.searchPeople");
+    expect(prompt).toContain("apollo.enrichCompany");
+  });
+
+  it("includes success criteria", () => {
+    const prompt = buildStageSystemPrompt(baseConfig);
+    expect(prompt).toContain("At least 3 contacts identified per account");
+  });
+
+  it("includes knowledge documents when provided", () => {
+    const config: StagePromptConfig = {
+      ...baseConfig,
+      knowledgeDocs: [
+        { title: "ICP Guidelines", content: "Target companies with 50-500 employees" },
+        { title: "Messaging Framework", content: "Lead with ROI" },
+      ],
+    };
+    const prompt = buildStageSystemPrompt(config);
+    expect(prompt).toContain("ICP Guidelines");
+    expect(prompt).toContain("Target companies with 50-500 employees");
+    expect(prompt).toContain("Messaging Framework");
+  });
+
+  it("includes prior stage outputs when provided", () => {
+    const config: StagePromptConfig = {
+      ...baseConfig,
+      priorStageOutputs: {
+        "Account Selection": "Selected accounts: Acme Corp, Globex Inc",
+      },
+    };
+    const prompt = buildStageSystemPrompt(config);
+    expect(prompt).toContain("Account Selection");
+    expect(prompt).toContain("Selected accounts: Acme Corp, Globex Inc");
+  });
+
+  it("omits optional sections when not provided", () => {
+    const config: StagePromptConfig = {
+      ...baseConfig,
+      promptTemplate: undefined,
+      successCriteria: undefined,
+      tools: [],
+      knowledgeDocs: [],
+      priorStageOutputs: {},
+    };
+    const prompt = buildStageSystemPrompt(config);
+    expect(prompt).not.toContain("Instructions");
+    expect(prompt).not.toContain("Success Criteria");
+    expect(prompt).not.toContain("Available Tools");
+    expect(prompt).not.toContain("Knowledge Base");
+    expect(prompt).not.toContain("Context from Prior Stages");
+  });
+});
