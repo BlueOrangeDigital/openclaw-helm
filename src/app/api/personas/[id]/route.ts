@@ -3,6 +3,8 @@ import type { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { CreatePersonaSchema } from "@/lib/validation";
+import { CredentialStore } from "@/server/integrations/credential-store";
+import { SlackManifestService } from "@/server/services/slack-manifest";
 
 export async function GET(
   _request: NextRequest,
@@ -130,6 +132,29 @@ export async function DELETE(
     ) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+
+    // Clean up Slack resources before deleting the persona
+    const slackApp = await prisma.slackApp.findUnique({ where: { personaId: id } });
+    if (slackApp) {
+      try {
+        if (slackApp.status === "ACTIVE") {
+          // Archive channel
+          if (slackApp.botToken && slackApp.channelId) {
+            const { WebClient } = await import("@slack/web-api");
+            const credentialStore = new CredentialStore(prisma);
+            const client = new WebClient(credentialStore.decrypt(slackApp.botToken));
+            await client.conversations.archive({ channel: slackApp.channelId });
+          }
+          // Delete Slack app via manifest
+          const credentialStore = new CredentialStore(prisma);
+          const slackManifestService = new SlackManifestService(prisma, credentialStore);
+          await slackManifestService.deleteApp(slackApp.id);
+        }
+      } catch (error) {
+        console.error("Slack cleanup failed, proceeding with deletion:", error);
+      }
+    }
+    // Cascade delete handles SlackApp + SlackThreadMapping rows
 
     await prisma.persona.delete({ where: { id } });
 
