@@ -48,6 +48,7 @@ model UserProfile {
   company             String?
   companyDescription  String?  @db.Text @map("company_description")
   industry            String?
+  department          String?
 
   // Communication style
   tone                String?
@@ -171,6 +172,7 @@ model AgentInstance {
   costPauseThreshold      Decimal    @default(100.0) @map("cost_pause_threshold") @db.Decimal(5, 2)
   costWarningNotifiedAt   DateTime?  @map("cost_warning_notified_at")
   pollingIntervalMin      Int        @default(30) @map("polling_interval_minutes")
+  slackThreadTs           String?    @map("slack_thread_ts")
   lastActivityAt       DateTime?  @map("last_activity_at")
   createdAt            DateTime   @default(now()) @map("created_at")
   updatedAt            DateTime   @updatedAt @map("updated_at")

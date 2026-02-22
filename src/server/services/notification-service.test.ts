@@ -2,15 +2,22 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NotificationService } from "./notification-service";
 import type { PrismaClient } from "@prisma/client";
 import type { SlackAdapter } from "../integrations/slack/adapter";
+import type { CredentialStore } from "../integrations/credential-store";
 
 const mockSlack = {
   postMessage: vi.fn(),
+  postThread: vi.fn(),
   healthCheck: vi.fn(),
 } as unknown as SlackAdapter;
+
+const mockCredentialStore = {
+  retrieve: vi.fn(),
+} as unknown as CredentialStore;
 
 const mockPrisma = {
   agentInstance: {
     findUnique: vi.fn(),
+    update: vi.fn(),
   },
   auditLog: {
     findMany: vi.fn(),
@@ -25,12 +32,20 @@ describe("NotificationService", () => {
     personaId: "persona_1",
     currentStage: "research",
     state: "RUNNING",
+    slackThreadTs: null,
     persona: {
       id: "persona_1",
       name: "Test Persona",
+      ownerUserId: "user_1",
       slackChannelId: "C123456",
       slackBotToken: "xoxb-test-token",
     },
+  };
+
+  const agentWithThread = {
+    ...agentWithPersona,
+    id: "agent_3",
+    slackThreadTs: "1234567890.123456",
   };
 
   const agentWithoutChannel = {
@@ -38,9 +53,11 @@ describe("NotificationService", () => {
     personaId: "persona_2",
     currentStage: "research",
     state: "RUNNING",
+    slackThreadTs: null,
     persona: {
       id: "persona_2",
       name: "No Channel Persona",
+      ownerUserId: "user_2",
       slackChannelId: null,
       slackBotToken: "xoxb-test-token",
     },
@@ -48,7 +65,10 @@ describe("NotificationService", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new NotificationService(mockPrisma, mockSlack);
+    service = new NotificationService(mockPrisma, mockSlack, mockCredentialStore);
+    vi.mocked(mockCredentialStore.retrieve).mockResolvedValue({
+      botToken: "xoxb-test-token",
+    });
   });
 
   describe("sendStageCompletion", () => {
@@ -74,6 +94,30 @@ describe("NotificationService", () => {
       );
     });
 
+    it("posts as thread reply when slackThreadTs exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithThread as never,
+      );
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postThread).mockResolvedValue({});
+
+      await service.sendStageCompletion(
+        "agent_3",
+        "research",
+        "Completed research phase",
+      );
+
+      expect(mockSlack.postThread).toHaveBeenCalledWith(
+        "C123456",
+        "1234567890.123456",
+        expect.stringContaining("research"),
+        expect.arrayContaining([
+          expect.objectContaining({ type: "section" }),
+        ]),
+      );
+      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+    });
+
     it("skips notification when persona has no slackChannelId", async () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithoutChannel as never,
@@ -82,6 +126,7 @@ describe("NotificationService", () => {
       await service.sendStageCompletion("agent_2", "research", "summary");
 
       expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockSlack.postThread).not.toHaveBeenCalled();
     });
 
     it("catches errors and does not throw", async () => {
@@ -162,6 +207,27 @@ describe("NotificationService", () => {
       );
     });
 
+    it("posts as thread reply when slackThreadTs exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithThread as never,
+      );
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postThread).mockResolvedValue({});
+      vi.mocked(mockPrisma.auditLog.findMany).mockResolvedValue([]);
+
+      await service.sendDailyDigest("agent_3");
+
+      expect(mockSlack.postThread).toHaveBeenCalledWith(
+        "C123456",
+        "1234567890.123456",
+        expect.stringContaining("Daily Digest"),
+        expect.arrayContaining([
+          expect.objectContaining({ type: "section" }),
+        ]),
+      );
+      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+    });
+
     it("posts digest with no activity message when no logs found", async () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
@@ -214,6 +280,25 @@ describe("NotificationService", () => {
 
       expect(mockSlack.postMessage).toHaveBeenCalledWith(
         "C123456",
+        expect.stringContaining("cost_spent"),
+        expect.arrayContaining([
+          expect.objectContaining({ type: "section" }),
+        ]),
+      );
+    });
+
+    it("posts as thread reply when slackThreadTs exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithThread as never,
+      );
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postThread).mockResolvedValue({});
+
+      await service.sendMetricAlert("agent_3", "cost_spent", 8.0, 8.5);
+
+      expect(mockSlack.postThread).toHaveBeenCalledWith(
+        "C123456",
+        "1234567890.123456",
         expect.stringContaining("cost_spent"),
         expect.arrayContaining([
           expect.objectContaining({ type: "section" }),
@@ -287,6 +372,25 @@ describe("NotificationService", () => {
       );
     });
 
+    it("posts as thread reply when slackThreadTs exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithThread as never,
+      );
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postThread).mockResolvedValue({});
+
+      await service.sendWorkflowCompletion("agent_3", { outcome: "SUCCESS" });
+
+      expect(mockSlack.postThread).toHaveBeenCalledWith(
+        "C123456",
+        "1234567890.123456",
+        expect.stringContaining("Workflow"),
+        expect.arrayContaining([
+          expect.objectContaining({ type: "section" }),
+        ]),
+      );
+    });
+
     it("includes result details in message blocks", async () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
@@ -325,6 +429,127 @@ describe("NotificationService", () => {
       await expect(
         service.sendWorkflowCompletion("agent_1", { outcome: "SUCCESS" }),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe("initializeThread", () => {
+    it("posts parent message and updates DB with thread ts", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({
+        ts: "1234567890.123456",
+      });
+      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue({} as never);
+
+      await service.initializeThread("agent_1");
+
+      expect(mockSlack.postMessage).toHaveBeenCalledWith(
+        "C123456",
+        expect.stringContaining("Campaign Started"),
+        expect.arrayContaining([
+          expect.objectContaining({ type: "section" }),
+        ]),
+      );
+      expect(mockPrisma.agentInstance.update).toHaveBeenCalledWith({
+        where: { id: "agent_1" },
+        data: { slackThreadTs: "1234567890.123456" },
+      });
+    });
+
+    it("skips when no slackChannelId", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithoutChannel as never,
+      );
+
+      await service.initializeThread("agent_2");
+
+      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockPrisma.agentInstance.update).not.toHaveBeenCalled();
+    });
+
+    it("skips when agent already has slackThreadTs", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithThread as never,
+      );
+
+      await service.initializeThread("agent_3");
+
+      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockPrisma.agentInstance.update).not.toHaveBeenCalled();
+    });
+
+    it("skips DB update when postMessage returns no ts", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+
+      await service.initializeThread("agent_1");
+
+      expect(mockSlack.postMessage).toHaveBeenCalled();
+      expect(mockPrisma.agentInstance.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("credential store integration", () => {
+    it("initializes Slack via credential store using ownerUserId", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+
+      await service.sendStageCompletion("agent_1", "research", "summary");
+
+      expect(mockCredentialStore.retrieve).toHaveBeenCalledWith(
+        "user_1",
+        "slack",
+      );
+    });
+
+    it("falls back to legacy bot token when credential store fails", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockCredentialStore.retrieve).mockRejectedValue(
+        new Error("No credentials found"),
+      );
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+
+      await service.sendStageCompletion("agent_1", "research", "summary");
+
+      expect(mockSlack.healthCheck).toHaveBeenCalledWith({
+        botToken: "xoxb-test-token",
+      });
+      expect(mockSlack.postMessage).toHaveBeenCalled();
+    });
+
+    it("works without credential store (optional param)", async () => {
+      const serviceNoCredStore = new NotificationService(
+        mockPrisma,
+        mockSlack,
+      );
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+
+      await serviceNoCredStore.sendStageCompletion(
+        "agent_1",
+        "research",
+        "summary",
+      );
+
+      expect(mockCredentialStore.retrieve).not.toHaveBeenCalled();
+      expect(mockSlack.healthCheck).toHaveBeenCalledWith({
+        botToken: "xoxb-test-token",
+      });
+      expect(mockSlack.postMessage).toHaveBeenCalled();
     });
   });
 

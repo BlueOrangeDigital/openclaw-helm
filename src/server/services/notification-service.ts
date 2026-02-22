@@ -1,10 +1,13 @@
 import type { PrismaClient } from "@prisma/client";
 import type { SlackAdapter } from "../integrations/slack/adapter";
+import type { CredentialStore } from "../integrations/credential-store";
 
 interface AgentWithPersona {
   id: string;
+  slackThreadTs: string | null;
   persona: {
     name: string;
+    ownerUserId: string;
     slackChannelId: string | null;
     slackBotToken: string | null;
   };
@@ -14,6 +17,7 @@ export class NotificationService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly slack: SlackAdapter,
+    private readonly credentialStore?: CredentialStore,
   ) {}
 
   private async resolveAgent(
@@ -27,8 +31,81 @@ export class NotificationService {
     return agent as unknown as AgentWithPersona;
   }
 
-  private async initSlack(botToken: string): Promise<void> {
-    await this.slack.healthCheck({ botToken });
+  private async initSlack(agent: AgentWithPersona): Promise<void> {
+    // Try credential store first
+    if (this.credentialStore) {
+      try {
+        const creds = await this.credentialStore.retrieve(
+          agent.persona.ownerUserId,
+          "slack",
+        );
+        await this.slack.healthCheck(creds);
+        return;
+      } catch {
+        // Fall through to legacy bot token
+      }
+    }
+
+    // Fall back to legacy bot token on persona
+    if (agent.persona.slackBotToken) {
+      await this.slack.healthCheck({ botToken: agent.persona.slackBotToken });
+      return;
+    }
+
+    throw new Error("No Slack credentials available");
+  }
+
+  private async postToAgentChannel(
+    agent: AgentWithPersona,
+    text: string,
+    blocks?: Record<string, unknown>[],
+  ): Promise<void> {
+    if (!agent.persona.slackChannelId) return;
+
+    if (agent.slackThreadTs) {
+      await this.slack.postThread(
+        agent.persona.slackChannelId,
+        agent.slackThreadTs,
+        text,
+        blocks,
+      );
+    } else {
+      await this.slack.postMessage(
+        agent.persona.slackChannelId,
+        text,
+        blocks,
+      );
+    }
+  }
+
+  async initializeThread(agentId: string): Promise<void> {
+    const agent = await this.resolveAgent(agentId);
+    if (!agent?.persona.slackChannelId) return;
+    if (agent.slackThreadTs) return; // Already has a thread
+
+    await this.initSlack(agent);
+
+    const result = await this.slack.postMessage(
+      agent.persona.slackChannelId,
+      `Campaign Started: ${agent.persona.name}`,
+      [
+        {
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `*Campaign Started: ${agent.persona.name}*\n_All updates for this run will appear in this thread._`,
+          },
+        },
+      ],
+    );
+
+    const ts = (result as { ts?: string })?.ts;
+    if (ts) {
+      await this.prisma.agentInstance.update({
+        where: { id: agentId },
+        data: { slackThreadTs: ts },
+      });
+    }
   }
 
   async sendStageCompletion(
@@ -40,7 +117,7 @@ export class NotificationService {
       const agent = await this.resolveAgent(agentId);
       if (!agent?.persona.slackChannelId) return;
 
-      await this.initSlack(agent.persona.slackBotToken!);
+      await this.initSlack(agent);
 
       const blocks: Record<string, unknown>[] = [
         {
@@ -60,8 +137,8 @@ export class NotificationService {
         },
       ];
 
-      await this.slack.postMessage(
-        agent.persona.slackChannelId,
+      await this.postToAgentChannel(
+        agent,
         `Stage completed: ${stageName}`,
         blocks,
       );
@@ -75,7 +152,7 @@ export class NotificationService {
       const agent = await this.resolveAgent(agentId);
       if (!agent?.persona.slackChannelId) return;
 
-      await this.initSlack(agent.persona.slackBotToken!);
+      await this.initSlack(agent);
 
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const logs = await this.prisma.auditLog.findMany({
@@ -109,8 +186,8 @@ export class NotificationService {
         },
       ];
 
-      await this.slack.postMessage(
-        agent.persona.slackChannelId,
+      await this.postToAgentChannel(
+        agent,
         `Daily Digest for ${agent.persona.name}`,
         blocks,
       );
@@ -129,7 +206,7 @@ export class NotificationService {
       const agent = await this.resolveAgent(agentId);
       if (!agent?.persona.slackChannelId) return;
 
-      await this.initSlack(agent.persona.slackBotToken!);
+      await this.initSlack(agent);
 
       const blocks: Record<string, unknown>[] = [
         {
@@ -149,8 +226,8 @@ export class NotificationService {
         },
       ];
 
-      await this.slack.postMessage(
-        agent.persona.slackChannelId,
+      await this.postToAgentChannel(
+        agent,
         `Metric alert: ${metric} crossed threshold (${actual} > ${threshold})`,
         blocks,
       );
@@ -167,7 +244,7 @@ export class NotificationService {
       const agent = await this.resolveAgent(agentId);
       if (!agent?.persona.slackChannelId) return;
 
-      await this.initSlack(agent.persona.slackBotToken!);
+      await this.initSlack(agent);
 
       const resultEntries = Object.entries(results)
         .map(([key, value]) => `*${key}:* ${value}`)
@@ -191,8 +268,8 @@ export class NotificationService {
         },
       ];
 
-      await this.slack.postMessage(
-        agent.persona.slackChannelId,
+      await this.postToAgentChannel(
+        agent,
         `Workflow completed for ${agent.persona.name}`,
         blocks,
       );
