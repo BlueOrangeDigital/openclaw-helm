@@ -30,7 +30,7 @@ export class SlackAdapter extends BaseAdapter {
   }
 
   async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
-    if (credentials) this.credentials = credentials;
+    if (credentials?.botToken) this.getClient(credentials.botToken);
     switch (method) {
       case "postMessage":
         return this.postMessage(
