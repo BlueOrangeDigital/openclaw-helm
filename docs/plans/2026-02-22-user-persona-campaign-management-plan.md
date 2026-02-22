@@ -354,20 +354,32 @@ describe("UserProfileService", () => {
   });
 
   describe("upsert", () => {
-    it("creates or updates a profile and logs audit", async () => {
+    it("logs profile.created when no prior profile exists", async () => {
+      vi.mocked(mockPrisma.userProfile.findUnique).mockResolvedValue(null);
       vi.mocked(mockPrisma.userProfile.upsert).mockResolvedValue(mockProfile);
 
-      const result = await service.upsert("user_1", {
+      await service.upsert("user_1", {
         title: "CEO",
         company: "Blue Orange Digital",
       });
 
-      expect(result).toEqual(mockProfile);
-      expect(mockPrisma.userProfile.upsert).toHaveBeenCalledWith({
-        where: { userId: "user_1" },
-        create: expect.objectContaining({ userId: "user_1", title: "CEO" }),
-        update: expect.objectContaining({ title: "CEO" }),
+      expect(mockAuditLog.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "profile.created",
+          resourceType: "UserProfile",
+          resourceId: "user_1",
+        }),
+      );
+    });
+
+    it("logs profile.updated when profile already exists", async () => {
+      vi.mocked(mockPrisma.userProfile.findUnique).mockResolvedValue(mockProfile);
+      vi.mocked(mockPrisma.userProfile.upsert).mockResolvedValue(mockProfile);
+
+      await service.upsert("user_1", {
+        title: "CTO",
       });
+
       expect(mockAuditLog.log).toHaveBeenCalledWith(
         expect.objectContaining({
           action: "profile.updated",
@@ -447,6 +459,10 @@ export class UserProfileService {
   }
 
   async upsert(userId: string, data: CreateProfileInput): Promise<UserProfile> {
+    const existing = await this.prisma.userProfile.findUnique({
+      where: { userId },
+    });
+
     const profile = await this.prisma.userProfile.upsert({
       where: { userId },
       create: { userId, ...data },
@@ -456,7 +472,7 @@ export class UserProfileService {
     await this.auditLog.log({
       actorType: "USER",
       actorId: userId,
-      action: "profile.updated",
+      action: existing ? "profile.updated" : "profile.created",
       resourceType: "UserProfile",
       resourceId: userId,
       details: { fields: Object.keys(data) },
@@ -1014,9 +1030,11 @@ git commit -m "feat: add in-memory rate limiter utility"
 - Modify: `src/server/agents/chat-prompt-builder.ts`
 - Modify: `src/server/agents/chat-prompt-builder.test.ts`
 
+**IMPORTANT:** This task replaces the `## Instructions` block, which will break the existing test case "includes workflow-vs-independent task instructions when stage definition present" (assertions for "workflow stage" and "independent"). That existing test must be removed or rewritten to match the new unified greeting logic.
+
 **Step 1: Write new failing tests**
 
-Add to `src/server/agents/chat-prompt-builder.test.ts`:
+Add to `src/server/agents/chat-prompt-builder.test.ts` (and remove/replace the existing "includes workflow-vs-independent task instructions" test):
 
 ```typescript
 // Add these test cases to the existing describe block
@@ -1150,6 +1168,7 @@ describe("unified greeting instructions", () => {
       workflowName: "ABM BDR",
       currentStage: "icp_research",
       connectedIntegrations: [],
+      isFirstMessage: true,
       stageDefinition: {
         name: "icp_research",
         description: "Research",
@@ -1180,6 +1199,7 @@ describe("unified greeting instructions", () => {
       workflowName: "ABM BDR",
       currentStage: "icp_research",
       connectedIntegrations: [],
+      isFirstMessage: true,
       stageDefinition: {
         name: "icp_research",
         description: "Research",
@@ -1189,6 +1209,37 @@ describe("unified greeting instructions", () => {
     });
     expect(result).toContain("ask what they'd like to work on");
     expect(result).not.toContain("check on other campaigns");
+  });
+
+  it("uses continuation instructions when not the first message", () => {
+    const result = buildChatSystemPrompt({
+      personaName: "Scout",
+      personalityConfig: {},
+      workflowName: "ABM BDR",
+      currentStage: "icp_research",
+      connectedIntegrations: [],
+      isFirstMessage: false,
+      stageDefinition: {
+        name: "icp_research",
+        description: "Research",
+        tools: [],
+      },
+      activeCampaigns: [
+        {
+          agentId: "a1",
+          agentName: "Other",
+          workflowName: "ABM",
+          currentStage: "s1",
+          stageNumber: 1,
+          totalStages: 3,
+          state: "RUNNING",
+          pendingApprovals: 0,
+          lastActivityAt: new Date(),
+        },
+      ],
+    });
+    expect(result).toContain("Continue the conversation naturally");
+    expect(result).not.toContain("Greet the user by name");
   });
 });
 ```
@@ -1240,13 +1291,17 @@ interface ChatPromptConfig {
   priorStageOutputs?: Record<string, string>;
   userProfile?: UserProfilePrompt | null;
   activeCampaigns?: CampaignSummary[];
+  isFirstMessage?: boolean;
 }
 ```
 
 The function body adds three new block generators:
 - `buildUserIdentityBlock(profile)` — returns `<user-identity>...\n</user-identity>` or empty string
 - `buildCampaignAwarenessBlock(campaigns)` — returns `<active-campaigns>...\n</active-campaigns>` or empty string
-- Updated `## Instructions` — conditional greeting based on whether campaigns exist
+- Updated `## Instructions` — three-way conditional based on `isFirstMessage` and whether campaigns exist:
+  - `isFirstMessage && campaigns.length > 0`: Greet by name, mention current stage, offer to continue/check others/start new
+  - `isFirstMessage && campaigns.length === 0`: Greet by name, ask what they'd like to work on
+  - `!isFirstMessage` (default): Continue conversation naturally, reference current stage context, no routing menu
 
 **Step 4: Run ALL tests (new and existing) to verify they pass**
 
@@ -1357,6 +1412,8 @@ git commit -m "feat: add user identity to stage system prompt"
 - Create: `src/app/api/profile/route.test.ts`
 - Create: `src/app/api/profile/writing-style/route.ts`
 - Create: `src/app/api/profile/writing-style/route.test.ts`
+- Create: `src/app/api/profile/complete-onboarding/route.ts`
+- Create: `src/app/api/profile/complete-onboarding/route.test.ts`
 - Modify: `src/middleware.ts` (add `/api/profile` protection)
 
 **Step 1: Write failing tests for profile CRUD route**
@@ -1379,7 +1436,15 @@ git commit -m "feat: add user identity to stage system prompt"
 - `POST` — calls `requireAuth()`, validates with `WritingStyleRequestSchema`, checks rate limiter, calls `WritingStyleService.extractWritingStyle()`, calls `UserProfileService.updateWritingStyle()`, returns `{ writingStyleSummary }`
 - On rate limit exceeded: returns `429` with `Retry-After` header
 
-**Step 5: Update middleware to protect `/api/profile`**
+**Step 5: Write failing tests and implement complete-onboarding route**
+
+`src/app/api/profile/complete-onboarding/route.ts`:
+- `POST` — calls `requireAuth()`, calls `UserProfileService.completeOnboarding(session.user.id)`, returns updated profile
+- This is a dedicated endpoint because `onboardingCompleted` is NOT part of `CreateProfileSchema`/`UpdateProfileSchema` (it's a lifecycle flag, not a user-editable field)
+
+`src/app/api/profile/complete-onboarding/route.test.ts` — test POST handler, verify `completeOnboarding` is called.
+
+**Step 6: Update middleware to protect `/api/profile`**
 
 Add to `src/middleware.ts`:
 ```typescript
@@ -1390,18 +1455,18 @@ if (pathname.startsWith("/api/profile")) {
 }
 ```
 
-**Step 6: Run all tests**
+**Step 7: Run all tests**
 
 ```bash
 pnpm vitest run src/app/api/profile/
 ```
 Expected: PASS
 
-**Step 7: Commit**
+**Step 8: Commit**
 
 ```bash
 git add src/app/api/profile/ src/middleware.ts
-git commit -m "feat: add profile CRUD and writing style API routes with rate limiting"
+git commit -m "feat: add profile CRUD, writing style, and complete-onboarding API routes"
 ```
 
 ---
@@ -1448,6 +1513,7 @@ userProfile: userProfile ? {
   writingStyleSummary: userProfile.writingStyleSummary ?? undefined,
 } : undefined,
 activeCampaigns,
+isFirstMessage: !parsed.data.conversationId, // new conversation = first message
 ```
 
 **Step 3: Run tests**
@@ -1485,10 +1551,16 @@ const userProfile = await this.prisma.userProfile.findUnique({
 });
 ```
 
+Also update the Prisma query to include the owner relation so we can access the user's name:
+```typescript
+// Update the existing include to also include persona.owner
+include: { persona: { include: { owner: { select: { name: true, email: true } } } }, ... }
+```
+
 Pass it to `buildStageSystemPrompt`:
 ```typescript
 userProfile: userProfile ? {
-  name: userProfile.title ? `${agent.persona.owner?.name ?? "User"}` : "User",
+  name: agent.persona.owner?.name ?? agent.persona.owner?.email ?? "User",
   title: userProfile.title ?? undefined,
   company: userProfile.company ?? undefined,
   tone: userProfile.tone ?? undefined,
@@ -1617,7 +1689,7 @@ Client component with textarea for pasting samples, submit button, displays extr
 
 **Step 8: Create completion page**
 
-Calls `PUT /api/profile` with `onboardingCompleted: true` (via a server action or API call), then redirects to `/dashboard`.
+Calls `POST /api/profile/complete-onboarding` (the dedicated endpoint from Task 9), then redirects to `/dashboard`. The onboarding layout should also call `requireAuth()` to prevent unauthenticated access.
 
 **Step 9: Run all onboarding tests**
 
