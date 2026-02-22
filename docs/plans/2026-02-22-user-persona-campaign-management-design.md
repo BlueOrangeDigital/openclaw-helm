@@ -227,10 +227,14 @@ Query path: `User → Persona (where ownerUserId = userId) → AgentInstance (wh
 | `PUT /api/profile` | PUT | Create or update profile fields | Any authenticated user |
 | `POST /api/profile/writing-style` | POST | Extract writing style from samples | Any authenticated user, rate limited (10/hr) |
 
+**Authentication enforcement:** Each route handler calls `requireAuth()` (from `src/lib/auth.ts`) at the top of the handler function, consistent with all existing API routes in the project (e.g., `src/app/api/agents/[id]/chat/route.ts` line 27, `src/app/api/personas/route.ts` line 10). This returns the authenticated session or throws with HTTP 401. The `/onboarding` page route also calls `requireAuth()` to prevent unauthenticated access.
+
 **Security constraints:**
 - All routes bind `userId` to `session.user.id` server-side. No request body or parameter can override the user ID.
 - `GET /api/profile` never returns another user's profile. No `userId` query parameter.
-- `sampleWriting` is excluded from any admin-visible list/search endpoints.
+- `sampleWriting` is excluded from any admin-visible list/search endpoints (none exist today; this is a forward constraint for any future admin API surface).
+
+**Rate limiting:** The `POST /api/profile/writing-style` endpoint uses an in-memory rate limiter (Map-based, keyed by `userId`, 10 requests per hour). Returns HTTP 429 with `Retry-After` header on limit exceeded. In-memory is acceptable for the current single-process deployment; if the app scales to multiple instances, migrate to Redis-based rate limiting using the existing `ioredis` dependency. No new dependencies required.
 
 **Request/Response contracts:**
 
@@ -264,6 +268,49 @@ Query path: `User → Persona (where ownerUserId = userId) → AgentInstance (wh
 ```
 
 ## System Prompt Integration
+
+### Interface Changes
+
+**`ChatPromptConfig` (in `chat-prompt-builder.ts`)** — add two optional fields:
+
+```typescript
+// New optional fields added to existing ChatPromptConfig
+userProfile?: {
+  name: string;
+  title?: string;
+  company?: string;
+  companyDescription?: string;
+  tone?: string;
+  formalityLevel?: string;
+  preferredSignOff?: string;
+  writingStyleSummary?: string;
+} | null;
+activeCampaigns?: CampaignSummary[];  // from CampaignSummaryService
+```
+
+Both fields are optional. When `userProfile` is null/undefined, the `<user-identity>` block is omitted. When `activeCampaigns` is empty/undefined, the `<active-campaigns>` block is omitted. Existing callers that don't pass these fields continue to work unchanged.
+
+The existing call site in `src/app/api/agents/[id]/chat/route.ts` (lines 223-240) is in scope for update to pass both new fields.
+
+**`StagePromptConfig` (in `stage-prompt-builder.ts`)** — add one optional field:
+
+```typescript
+// New optional field added to existing StagePromptConfig
+userProfile?: {
+  name: string;
+  title?: string;
+  company?: string;
+  tone?: string;
+  formalityLevel?: string;
+  preferredSignOff?: string;
+} | null;
+```
+
+Note: the stage version excludes `companyDescription` and `writingStyleSummary` (not needed for autonomous tool execution). When null/undefined, the `<user-identity>` block is omitted from the stage prompt. The `AgentExecutor.execute()` method is in scope for update to fetch `userProfile` and pass it to `buildStageSystemPrompt`.
+
+**Service-layer testing:** All new services use the existing mock patterns in the codebase:
+- `UserProfileService`, `CampaignSummaryService`: Prisma mocked via manual mock objects (same pattern as `agent-lifecycle.test.ts`, `persona.test.ts`)
+- `WritingStyleService`: Anthropic SDK mocked via `vi.mock("@anthropic-ai/sdk")` (same pattern as `claude-runtime.test.ts`)
 
 ### Injection Order in `buildChatSystemPrompt`
 
