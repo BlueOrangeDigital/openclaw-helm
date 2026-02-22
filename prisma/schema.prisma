@@ -34,8 +34,37 @@ model User {
   createdSkills          Skill[]                @relation("SkillCreatedBy")
   chatConversations      ChatConversation[]
   costEvents             CostEvent[]
+  profile                UserProfile?
 
   @@map("users")
+}
+
+model UserProfile {
+  id                  String   @id @default(cuid())
+  userId              String   @unique @map("user_id")
+
+  // Business identity
+  title               String?
+  company             String?
+  companyDescription  String?  @db.Text @map("company_description")
+  industry            String?
+
+  // Communication style
+  tone                String?
+  formalityLevel      String?  @map("formality_level")
+  preferredSignOff    String?  @map("preferred_sign_off")
+  writingStyleSummary String?  @db.Text @map("writing_style_summary")
+  sampleWriting       Json     @default("[]") @map("sample_writing")
+
+  // Onboarding state
+  onboardingCompleted Boolean  @default(false) @map("onboarding_completed")
+
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
 }
 
 model Account {
@@ -154,6 +183,7 @@ model AgentInstance {
   chatConversations  ChatConversation[]
   costEvents         CostEvent[]
 
+  @@index([personaId, state])
   @@map("agent_instances")
 }
 
