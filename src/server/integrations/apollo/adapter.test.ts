@@ -49,7 +49,7 @@ describe("ApolloAdapter", () => {
       const result = await adapter.callTool("searchPeople", { query: "CEO" });
       expect(result).toEqual({ people: [{ name: "John" }] });
       expect(fetch).toHaveBeenLastCalledWith(
-        "https://api.apollo.io/v1/mixed_people/search",
+        "https://api.apollo.io/api/v1/mixed_people/api_search",
         expect.objectContaining({ method: "POST" }),
       );
     });
@@ -59,7 +59,7 @@ describe("ApolloAdapter", () => {
         new Response(JSON.stringify({ organization: { name: "Acme" } })),
       );
       const result = await adapter.callTool("enrichCompany", { domain: "acme.com" });
-      expect(result).toEqual({ organization: { name: "Acme" }, domain: "acme.com" });
+      expect(result).toEqual({ organization: { name: "Acme" } });
     });
 
     it("routes createContact correctly", async () => {

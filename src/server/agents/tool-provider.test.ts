@@ -61,7 +61,7 @@ describe("ToolProvider", () => {
 
       expect(tools).toHaveLength(1);
       expect(tools[0]).toEqual({
-        name: "slack.postMessage",
+        name: "slack__postMessage",
         description: "Post a message to Slack",
         input_schema: {
           type: "object",
