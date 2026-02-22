@@ -7,6 +7,17 @@ import { buildChatSystemPrompt } from "@/server/agents/chat-prompt-builder";
 import { createDefaultRegistry } from "@/server/integrations/registry-setup";
 import { CredentialStore } from "@/server/integrations/credential-store";
 import { ToolProvider } from "@/server/agents/tool-provider";
+import { WorkflowEngine } from "@/server/services/workflow-engine";
+import { CostTrackingService } from "@/server/services/cost-tracking";
+import { AgentLifecycleService } from "@/server/services/agent-lifecycle";
+import { ApprovalService } from "@/server/services/approval";
+import { AgentExecutor } from "@/server/services/agent-executor";
+import { ClaudeRuntime } from "@/server/agents/claude-runtime";
+import type { StageDefinition } from "@/types/workflow";
+
+// Approximate cost per token for claude-sonnet-4 (input: $3/MTok, output: $15/MTok)
+const INPUT_COST_PER_TOKEN = 3 / 1_000_000;
+const OUTPUT_COST_PER_TOKEN = 15 / 1_000_000;
 
 export async function GET(
   _request: NextRequest,
@@ -168,18 +179,81 @@ export async function POST(
     }
 
     const toolDefs = toolProvider.getToolsForStage(allToolNames);
+
+    // Get current stage info for prompt
+    const lifecycle = new AgentLifecycleService(prisma);
+    const approvalService = new ApprovalService(prisma, lifecycle);
+    const workflowEngine = new WorkflowEngine(prisma, approvalService, lifecycle);
+    let stageDefinition: StageDefinition | undefined;
+    let priorStageOutputs: Record<string, string> = {};
+
+    try {
+      const evaluation = await workflowEngine.evaluateStage(id);
+      stageDefinition = evaluation.stage;
+
+      const stageContext = (agent.stageContext ?? {}) as Record<string, { output?: string }>;
+      for (const [stageName, ctx] of Object.entries(stageContext)) {
+        if (ctx.output) priorStageOutputs[stageName] = ctx.output;
+      }
+    } catch {
+      // Agent may not have a workflow — proceed without stage context
+    }
+
+    // Inject start_workflow_stage tool when a stage is available
+    const workflowTool: Anthropic.Tool = {
+      name: "start_workflow_stage",
+      description:
+        "Execute the current workflow stage. Call this when the user confirms they want to proceed with the workflow. The stage will be executed autonomously with all available tools.",
+      input_schema: {
+        type: "object" as const,
+        properties: {
+          confirmation: {
+            type: "string",
+            description: "Brief note about what the user confirmed",
+          },
+        },
+        required: ["confirmation"],
+      },
+    };
+
+    const allTools = stageDefinition
+      ? [...(toolDefs as Anthropic.Tool[]), workflowTool]
+      : (toolDefs as Anthropic.Tool[]);
+
     const systemPrompt = buildChatSystemPrompt({
       personaName: agent.persona.name,
       personalityConfig: agent.persona.personalityConfig as Record<string, unknown>,
       workflowName: agent.workflowTemplate.name,
       currentStage: agent.currentStage,
       connectedIntegrations: connectedNames,
+      stageDefinition: stageDefinition
+        ? {
+            name: stageDefinition.name,
+            description: stageDefinition.description,
+            tools: stageDefinition.tools,
+            promptTemplate: stageDefinition.promptTemplate,
+            successCriteria: stageDefinition.successCriteria,
+          }
+        : undefined,
+      priorStageOutputs:
+        Object.keys(priorStageOutputs).length > 0 ? priorStageOutputs : undefined,
     });
 
     // Create streaming response
     const anthropic = new Anthropic({
       apiKey: process.env.ANTHROPIC_API_KEY,
     });
+
+    // Prepare AgentExecutor for workflow stage execution
+    const costTrackingService = new CostTrackingService(prisma, lifecycle);
+    const runtime = new ClaudeRuntime(toolProvider);
+    const agentExecutor = new AgentExecutor(
+      prisma,
+      workflowEngine,
+      costTrackingService,
+      lifecycle,
+      runtime,
+    );
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
@@ -198,7 +272,7 @@ export async function POST(
               max_tokens: 16384,
               system: systemPrompt,
               messages: currentMessages,
-              tools: toolDefs as Anthropic.Tool[],
+              tools: allTools,
             });
 
             totalInput += response.usage.input_tokens;
@@ -227,6 +301,83 @@ export async function POST(
             const toolResults: Anthropic.ToolResultBlockParam[] = [];
 
             for (const toolUse of toolUseBlocks) {
+              // Handle start_workflow_stage tool
+              if (toolUse.name === "start_workflow_stage") {
+                controller.enqueue(
+                  encoder.encode(
+                    JSON.stringify({
+                      type: "tool_call",
+                      name: "start_workflow_stage",
+                      input: toolUse.input,
+                    }) + "\n",
+                  ),
+                );
+
+                try {
+                  await agentExecutor.execute(id);
+
+                  // Reload agent to get updated stage info
+                  const updatedAgent = await prisma.agentInstance.findUniqueOrThrow({
+                    where: { id },
+                    select: { currentStage: true, stageContext: true },
+                  });
+
+                  const result = {
+                    success: true,
+                    completedStage: stageDefinition?.name,
+                    nextStage: updatedAgent.currentStage,
+                  };
+
+                  controller.enqueue(
+                    encoder.encode(
+                      JSON.stringify({
+                        type: "tool_result",
+                        name: "start_workflow_stage",
+                        result,
+                      }) + "\n",
+                    ),
+                  );
+
+                  toolCalls.push({
+                    name: "start_workflow_stage",
+                    input: toolUse.input as Record<string, unknown>,
+                    result,
+                  });
+
+                  toolResults.push({
+                    type: "tool_result",
+                    tool_use_id: toolUse.id,
+                    content: JSON.stringify(result),
+                  });
+                } catch (error) {
+                  const errMsg = error instanceof Error ? error.message : String(error);
+
+                  controller.enqueue(
+                    encoder.encode(
+                      JSON.stringify({
+                        type: "tool_result",
+                        name: "start_workflow_stage",
+                        result: { error: errMsg },
+                      }) + "\n",
+                    ),
+                  );
+
+                  toolCalls.push({
+                    name: "start_workflow_stage",
+                    input: toolUse.input as Record<string, unknown>,
+                    result: { error: errMsg },
+                  });
+
+                  toolResults.push({
+                    type: "tool_result",
+                    tool_use_id: toolUse.id,
+                    content: `Error: ${errMsg}`,
+                    is_error: true,
+                  });
+                }
+                continue;
+              }
+
               const displayName = toolUse.name.replace("__", ".");
               controller.enqueue(
                 encoder.encode(
@@ -286,6 +437,20 @@ export async function POST(
             }
 
             currentMessages.push({ role: "user", content: toolResults });
+          }
+
+          // Record chat cost
+          const chatCost = totalInput * INPUT_COST_PER_TOKEN + totalOutput * OUTPUT_COST_PER_TOKEN;
+          try {
+            await costTrackingService.recordUsage(id, chatCost, {
+              userId: session.user.id,
+              workflowTemplateId: agent.workflowTemplate.id,
+              stageName: "chat",
+              inputTokens: totalInput,
+              outputTokens: totalOutput,
+            });
+          } catch {
+            // Cost tracking failure should not break the chat response
           }
 
           // Persist assistant message
