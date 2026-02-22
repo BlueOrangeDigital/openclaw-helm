@@ -40,27 +40,79 @@ export function WritingChat() {
     }
   }
 
+  const inputStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
+
   return (
     <div className="space-y-4">
-      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {error && (
+        <p className="text-sm" style={{ color: "#DC2626" }} role="alert">
+          {error}
+        </p>
+      )}
       {!summary ? (
         <>
-          <p className="text-sm text-gray-600">Paste 1-5 writing samples below, separated by a line containing only <code>---</code>.</p>
-          <textarea value={samples} onChange={(e) => setSamples(e.target.value)} rows={8} className="block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="Paste your emails or messages here..." aria-label="Writing samples" />
+          <p className="text-sm" style={{ color: "#64748B" }}>
+            Paste 1-5 writing samples below, separated by a line containing only <code style={{ background: "rgba(15,29,47,0.06)", padding: "1px 4px", borderRadius: "3px" }}>---</code>.
+          </p>
+          <textarea
+            value={samples}
+            onChange={(e) => setSamples(e.target.value)}
+            rows={8}
+            className="block w-full rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]"
+            style={inputStyle}
+            placeholder="Paste your emails or messages here..."
+            aria-label="Writing samples"
+          />
           <div className="flex items-center justify-between">
-            <button type="button" onClick={() => router.push("/onboarding/complete")} className="text-sm text-gray-500 hover:text-gray-700">Skip for now</button>
-            <button type="button" onClick={handleAnalyze} disabled={loading} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{loading ? "Analyzing..." : "Analyze My Style"}</button>
+            <button
+              type="button"
+              onClick={() => router.push("/onboarding/complete")}
+              className="text-sm"
+              style={{ color: "#94A3B8" }}
+            >
+              Skip for now
+            </button>
+            <button
+              type="button"
+              onClick={handleAnalyze}
+              disabled={loading}
+              className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              style={{ background: "#FF6B2C" }}
+            >
+              {loading ? "Analyzing..." : "Analyze My Style"}
+            </button>
           </div>
         </>
       ) : (
         <>
-          <div className="rounded-md bg-gray-50 p-4">
-            <h3 className="text-sm font-medium text-gray-700">Your Writing Style</h3>
-            <p className="mt-1 text-sm text-gray-600">{summary}</p>
+          <div
+            className="rounded-md p-4"
+            style={{ background: "#F7F5F0", border: "1px solid rgba(15,29,47,0.08)" }}
+          >
+            <h3 className="text-sm font-medium" style={{ color: "#0F1D2F" }}>
+              Your Writing Style
+            </h3>
+            <p className="mt-1 text-sm" style={{ color: "#64748B" }}>
+              {summary}
+            </p>
           </div>
           <div className="flex items-center justify-between">
-            <button type="button" onClick={() => setSummary(null)} className="text-sm text-gray-500 hover:text-gray-700">Try Again</button>
-            <button type="button" onClick={() => router.push("/onboarding/complete")} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Looks Good!</button>
+            <button
+              type="button"
+              onClick={() => setSummary(null)}
+              className="text-sm"
+              style={{ color: "#94A3B8" }}
+            >
+              Try Again
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/onboarding/complete")}
+              className="rounded-md px-4 py-2 text-sm font-medium text-white"
+              style={{ background: "#FF6B2C" }}
+            >
+              Looks Good!
+            </button>
           </div>
         </>
       )}

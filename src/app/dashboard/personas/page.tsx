@@ -19,10 +19,16 @@ export default async function PersonasPage() {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Personas</h1>
+        <h1
+          className="text-2xl font-bold"
+          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+        >
+          Personas
+        </h1>
         <Link
           href="/dashboard/personas/new"
-          className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-white"
+          style={{ background: "#FF6B2C" }}
         >
           <Plus className="h-4 w-4" />
           New Persona
@@ -30,21 +36,26 @@ export default async function PersonasPage() {
       </div>
 
       {personas.length === 0 ? (
-        <p className="text-sm text-gray-500">No personas found.</p>
+        <p className="text-sm" style={{ color: "#94A3B8" }}>
+          No personas found.
+        </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {personas.map((persona) => (
             <Link
               key={persona.id}
               href={`/dashboard/personas/${persona.id}`}
-              className="block rounded-lg border border-gray-200 bg-white p-5 transition-shadow hover:shadow-md"
+              className="block rounded-lg bg-white p-5 transition-shadow hover:shadow-md"
+              style={{ border: "1px solid rgba(15,29,47,0.08)" }}
             >
-              <h3 className="font-semibold text-gray-900">{persona.name}</h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <h3 className="font-semibold" style={{ color: "#0F1D2F" }}>
+                {persona.name}
+              </h3>
+              <p className="mt-1 text-sm" style={{ color: "#94A3B8" }}>
                 {persona._count.agentInstances} agent
                 {persona._count.agentInstances !== 1 ? "s" : ""}
               </p>
-              <p className="mt-2 text-xs text-gray-400">
+              <p className="mt-2 text-xs" style={{ color: "#94A3B8" }}>
                 Created {new Date(persona.createdAt).toLocaleDateString()}
               </p>
             </Link>

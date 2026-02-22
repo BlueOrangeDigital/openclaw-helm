@@ -12,13 +12,11 @@ export default async function CostsPage() {
   const isAdmin = user.role === "ADMIN";
   const isOwner = user.role === "OWNER" || isAdmin;
 
-  // Fetch time series for the burn rate chart (scoped by role)
   const timeSeries = await costTrackingService.getTimeSeries(
     { period: "day" },
     isAdmin ? undefined : user.id,
   );
 
-  // Fetch agents for per-agent cost table (scoped by role)
   const agentWhere = isAdmin
     ? {}
     : { persona: { ownerUserId: user.id } };
@@ -43,7 +41,6 @@ export default async function CostsPage() {
     avgCostPerAgent: activeAgents > 0 ? totalSpent / activeAgents : 0,
   };
 
-  // Per-agent data for the cost table
   const agentCostData = agents.map((a) => ({
     name: a.persona.name,
     workflow: a.workflowTemplate.name,
@@ -65,7 +62,6 @@ export default async function CostsPage() {
     { key: "utilization", label: "Utilization", format: "percent" as const },
   ];
 
-  // Team costs for admin view
   let teamCostData: Record<string, unknown>[] = [];
   if (isAdmin) {
     const teamCosts = await costTrackingService.getTeamCosts();
@@ -87,8 +83,13 @@ export default async function CostsPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Costs</h1>
-        <p className="text-sm text-gray-500">
+        <h1
+          className="text-2xl font-bold"
+          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+        >
+          Costs
+        </h1>
+        <p className="text-sm" style={{ color: "#94A3B8" }}>
           {isAdmin
             ? "Organization-wide cost overview"
             : "Your agent cost overview"}
@@ -96,13 +97,9 @@ export default async function CostsPage() {
       </div>
 
       <div className="space-y-6">
-        {/* Summary cards - visible to all roles */}
         <CostSummaryCards summary={summary} />
-
-        {/* Burn rate chart - visible to all roles */}
         <BurnRateChart initialData={timeSeries.series} />
 
-        {/* Per-user cost table - admin only */}
         {isAdmin && teamCostData.length > 0 && (
           <CostTable
             title="Cost by User"
@@ -111,7 +108,6 @@ export default async function CostsPage() {
           />
         )}
 
-        {/* Per-agent cost table - admin + owner */}
         {isOwner && (
           <CostTable
             title="Cost by Agent"
@@ -120,7 +116,6 @@ export default async function CostsPage() {
           />
         )}
 
-        {/* Alert log - admin + owner */}
         {isOwner && <AlertLog initialAlerts={[]} />}
       </div>
     </div>

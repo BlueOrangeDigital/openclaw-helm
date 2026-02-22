@@ -7,7 +7,6 @@ import {
   Users,
   CheckCircle,
   FileText,
-  Activity,
   Settings,
   LayoutDashboard,
   Puzzle,
@@ -33,15 +32,36 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="flex h-screen w-64 flex-col border-r border-gray-200 bg-white">
-      <div className="flex h-16 items-center border-b border-gray-200 px-6">
-        <Activity className="mr-2 h-6 w-6 text-blue-600" />
+    <aside
+      className="flex h-screen w-64 flex-col"
+      style={{ background: "#0F1D2F" }}
+    >
+      {/* Logo */}
+      <div
+        className="flex h-16 items-center gap-3 border-b px-6"
+        style={{ borderColor: "rgba(255,255,255,0.06)" }}
+      >
+        <div
+          className="flex h-8 w-8 items-center justify-center rounded-md text-sm font-extrabold text-white"
+          style={{ background: "linear-gradient(135deg, #FF6B2C, #FF8F5C)" }}
+        >
+          H
+        </div>
         <div>
-          <h1 className="text-lg font-bold text-gray-900">Helm</h1>
-          <p className="text-xs text-gray-500">Agent Platform</p>
+          <h1
+            className="text-[15px] font-bold tracking-tight text-white"
+            style={{ fontFamily: "'Syne', sans-serif" }}
+          >
+            Helm
+          </h1>
+          <p className="text-[10px] font-medium tracking-wide uppercase" style={{ color: "#94A3B8" }}>
+            Agent Platform
+          </p>
         </div>
       </div>
-      <nav className="flex-1 space-y-1 px-3 py-4">
+
+      {/* Nav */}
+      <nav className="flex-1 space-y-0.5 px-3 py-4">
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||
@@ -51,18 +71,41 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                isActive
-                  ? "bg-blue-50 text-blue-700"
-                  : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-              }`}
+              className="flex items-center rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-150"
+              style={{
+                color: isActive ? "#FF6B2C" : "#94A3B8",
+                background: isActive ? "rgba(255,107,44,0.08)" : "transparent",
+              }}
+              onMouseEnter={(e) => {
+                if (!isActive) {
+                  e.currentTarget.style.color = "#fff";
+                  e.currentTarget.style.background = "rgba(255,255,255,0.04)";
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!isActive) {
+                  e.currentTarget.style.color = "#94A3B8";
+                  e.currentTarget.style.background = "transparent";
+                }
+              }}
             >
-              <Icon className="mr-3 h-5 w-5" />
+              <Icon className="mr-3 h-[18px] w-[18px]" />
               {item.label}
             </Link>
           );
         })}
       </nav>
+
+      {/* Footer */}
+      <div
+        className="border-t px-5 py-4"
+        style={{ borderColor: "rgba(255,255,255,0.06)" }}
+      >
+        <p className="text-[11px]" style={{ color: "#4A5568" }}>
+          Built by{" "}
+          <span style={{ color: "#FF6B2C" }}>Blue Orange Digital</span>
+        </p>
+      </div>
     </aside>
   );
 }

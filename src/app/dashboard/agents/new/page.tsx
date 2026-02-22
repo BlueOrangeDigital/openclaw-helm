@@ -25,15 +25,24 @@ export default async function NewAgentPage() {
       <div className="mb-6 flex items-center gap-3">
         <a
           href="/dashboard/agents"
-          className="text-sm text-gray-500 hover:text-gray-700"
+          className="text-sm hover:opacity-70"
+          style={{ color: "#94A3B8" }}
         >
           &larr; Back
         </a>
-        <h1 className="text-2xl font-bold text-gray-900">New Agent</h1>
+        <h1
+          className="text-2xl font-bold"
+          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+        >
+          New Agent
+        </h1>
       </div>
 
       {personas.length === 0 ? (
-        <div className="rounded-md bg-yellow-50 p-4 text-sm text-yellow-800">
+        <div
+          className="rounded-md p-4 text-sm"
+          style={{ background: "rgba(255,107,44,0.08)", color: "#FF6B2C" }}
+        >
           You need to{" "}
           <a href="/dashboard/personas/new" className="font-medium underline">
             create a persona

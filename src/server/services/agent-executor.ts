@@ -5,9 +5,9 @@ import type { AgentLifecycleService } from "./agent-lifecycle";
 import type { ClaudeRuntime } from "@/server/agents/claude-runtime";
 import { buildStageSystemPrompt } from "@/server/agents/stage-prompt-builder";
 
-// Approximate cost per token for claude-sonnet-4 (input: $3/MTok, output: $15/MTok)
-const INPUT_COST_PER_TOKEN = 3 / 1_000_000;
-const OUTPUT_COST_PER_TOKEN = 15 / 1_000_000;
+// Approximate cost per token for claude-opus-4 (input: $15/MTok, output: $75/MTok)
+const INPUT_COST_PER_TOKEN = 15 / 1_000_000;
+const OUTPUT_COST_PER_TOKEN = 75 / 1_000_000;
 
 export class AgentExecutor {
   constructor(
@@ -18,7 +18,7 @@ export class AgentExecutor {
     private readonly runtime: ClaudeRuntime,
   ) {}
 
-  async execute(agentId: string): Promise<void> {
+  async execute(agentId: string): Promise<{ output: string; toolCalls: { name: string; input: Record<string, unknown> }[] }> {
     // 1. Load agent with persona and workflow
     const agent = await this.prisma.agentInstance.findUniqueOrThrow({
       where: { id: agentId },
@@ -34,13 +34,17 @@ export class AgentExecutor {
     });
 
     // 2. Skip if not RUNNING
-    if (agent.state !== "RUNNING") return;
+    if (agent.state !== "RUNNING") {
+      throw new Error("Agent is not in RUNNING state");
+    }
 
     // 3. Evaluate stage
     const evaluation = await this.workflowEngine.evaluateStage(agentId);
 
     // 4. Skip if needs approval
-    if (evaluation.action === "NEEDS_APPROVAL") return;
+    if (evaluation.action === "NEEDS_APPROVAL") {
+      throw new Error("Stage requires approval before execution");
+    }
 
     const stage = evaluation.stage;
 
@@ -149,6 +153,8 @@ export class AgentExecutor {
 
       // 13. Advance to next stage
       await this.workflowEngine.advanceStage(agentId, "complete");
+
+      return { output: result.output, toolCalls: result.toolCalls };
     } catch (error) {
       // Transition to FAILED — crash-recovery handles retries
       await this.lifecycle.transition(agentId, "FAILED" as never, "system");
@@ -168,6 +174,8 @@ export class AgentExecutor {
           agentInstanceId: agentId,
         },
       });
+
+      throw error;
     }
   }
 }

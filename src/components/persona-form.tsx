@@ -58,10 +58,17 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
     }
   }
 
+  const inputClass =
+    "w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
+  const inputStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
+
   return (
     <form onSubmit={handleSubmit} className="max-w-lg space-y-5">
       {error && (
-        <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+        <div
+          className="rounded-md p-3 text-sm"
+          style={{ background: "rgba(220,38,38,0.08)", color: "#DC2626" }}
+        >
           {error}
         </div>
       )}
@@ -69,7 +76,8 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
       <div>
         <label
           htmlFor="name"
-          className="mb-1 block text-sm font-medium text-gray-700"
+          className="mb-1 block text-sm font-medium"
+          style={{ color: "#0F1D2F" }}
         >
           Name
         </label>
@@ -79,14 +87,16 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
           type="text"
           required
           defaultValue={initialData?.name ?? ""}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          className={inputClass}
+          style={inputStyle}
         />
       </div>
 
       <div>
         <label
           htmlFor="avatarUrl"
-          className="mb-1 block text-sm font-medium text-gray-700"
+          className="mb-1 block text-sm font-medium"
+          style={{ color: "#0F1D2F" }}
         >
           Avatar URL
         </label>
@@ -95,14 +105,16 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
           name="avatarUrl"
           type="url"
           defaultValue={initialData?.avatarUrl ?? ""}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          className={inputClass}
+          style={inputStyle}
         />
       </div>
 
       <div>
         <label
           htmlFor="slackChannelId"
-          className="mb-1 block text-sm font-medium text-gray-700"
+          className="mb-1 block text-sm font-medium"
+          style={{ color: "#0F1D2F" }}
         >
           Slack Channel ID
         </label>
@@ -111,14 +123,16 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
           name="slackChannelId"
           type="text"
           defaultValue={initialData?.slackChannelId ?? ""}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          className={inputClass}
+          style={inputStyle}
         />
       </div>
 
       <button
         type="submit"
         disabled={loading}
-        className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        style={{ background: "#FF6B2C" }}
       >
         {loading ? "Saving..." : isEdit ? "Update Persona" : "Create Persona"}
       </button>

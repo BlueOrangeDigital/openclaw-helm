@@ -95,29 +95,37 @@ export function ProfileSettingsForm() {
     }
   }
 
-  if (loading) return <p>Loading...</p>;
+  if (loading) return <p style={{ color: "#94A3B8" }}>Loading...</p>;
+
+  const inputClass =
+    "mt-1 block w-full rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
+  const inputStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
 
   return (
     <div className="space-y-6">
-      {message && <p className="text-sm text-blue-600" role="status">{message}</p>}
+      {message && (
+        <p className="text-sm" style={{ color: "#FF6B2C" }} role="status">
+          {message}
+        </p>
+      )}
       <form onSubmit={handleSave} className="space-y-4">
         <div>
-          <label htmlFor="title" className="block text-sm font-medium text-gray-700">Title</label>
-          <input id="title" type="text" value={profile.title ?? ""} onChange={(e) => setProfile({ ...profile, title: e.target.value })} maxLength={100} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
-          {!profile.title && <p className="mt-1 text-xs text-gray-400">Fill this in to improve your experience</p>}
+          <label htmlFor="title" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>Title</label>
+          <input id="title" type="text" value={profile.title ?? ""} onChange={(e) => setProfile({ ...profile, title: e.target.value })} maxLength={100} className={inputClass} style={inputStyle} />
+          {!profile.title && <p className="mt-1 text-xs" style={{ color: "#94A3B8" }}>Fill this in to improve your experience</p>}
         </div>
         <div>
-          <label htmlFor="company" className="block text-sm font-medium text-gray-700">Company</label>
-          <input id="company" type="text" value={profile.company ?? ""} onChange={(e) => setProfile({ ...profile, company: e.target.value })} maxLength={200} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
-          {!profile.company && <p className="mt-1 text-xs text-gray-400">Fill this in to improve your experience</p>}
+          <label htmlFor="company" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>Company</label>
+          <input id="company" type="text" value={profile.company ?? ""} onChange={(e) => setProfile({ ...profile, company: e.target.value })} maxLength={200} className={inputClass} style={inputStyle} />
+          {!profile.company && <p className="mt-1 text-xs" style={{ color: "#94A3B8" }}>Fill this in to improve your experience</p>}
         </div>
         <div>
-          <label htmlFor="companyDescription" className="block text-sm font-medium text-gray-700">Company Description</label>
-          <textarea id="companyDescription" value={profile.companyDescription ?? ""} onChange={(e) => setProfile({ ...profile, companyDescription: e.target.value })} maxLength={2000} rows={3} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+          <label htmlFor="companyDescription" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>Company Description</label>
+          <textarea id="companyDescription" value={profile.companyDescription ?? ""} onChange={(e) => setProfile({ ...profile, companyDescription: e.target.value })} maxLength={2000} rows={3} className={inputClass} style={inputStyle} />
         </div>
         <div>
-          <label htmlFor="industry" className="block text-sm font-medium text-gray-700">Industry</label>
-          <select id="industry" value={profile.industry ?? ""} onChange={(e) => setProfile({ ...profile, industry: e.target.value })} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2">
+          <label htmlFor="industry" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>Industry</label>
+          <select id="industry" value={profile.industry ?? ""} onChange={(e) => setProfile({ ...profile, industry: e.target.value })} className={inputClass} style={inputStyle}>
             <option value="">Select an industry</option>
             {INDUSTRY_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>{opt}</option>
@@ -125,8 +133,8 @@ export function ProfileSettingsForm() {
           </select>
         </div>
         <div>
-          <label htmlFor="tone" className="block text-sm font-medium text-gray-700">Tone</label>
-          <select id="tone" value={profile.tone ?? ""} onChange={(e) => setProfile({ ...profile, tone: e.target.value })} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2">
+          <label htmlFor="tone" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>Tone</label>
+          <select id="tone" value={profile.tone ?? ""} onChange={(e) => setProfile({ ...profile, tone: e.target.value })} className={inputClass} style={inputStyle}>
             <option value="">Select a tone</option>
             {TONE_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>{opt.charAt(0).toUpperCase() + opt.slice(1)}</option>
@@ -134,8 +142,8 @@ export function ProfileSettingsForm() {
           </select>
         </div>
         <div>
-          <label htmlFor="formalityLevel" className="block text-sm font-medium text-gray-700">Formality Level</label>
-          <select id="formalityLevel" value={profile.formalityLevel ?? ""} onChange={(e) => setProfile({ ...profile, formalityLevel: e.target.value })} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2">
+          <label htmlFor="formalityLevel" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>Formality Level</label>
+          <select id="formalityLevel" value={profile.formalityLevel ?? ""} onChange={(e) => setProfile({ ...profile, formalityLevel: e.target.value })} className={inputClass} style={inputStyle}>
             <option value="">Select formality</option>
             {FORMALITY_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>{opt.charAt(0).toUpperCase() + opt.slice(1)}</option>
@@ -143,27 +151,34 @@ export function ProfileSettingsForm() {
           </select>
         </div>
         <div>
-          <label htmlFor="signOff" className="block text-sm font-medium text-gray-700">Preferred Sign-Off</label>
-          <input id="signOff" type="text" value={profile.preferredSignOff ?? ""} onChange={(e) => setProfile({ ...profile, preferredSignOff: e.target.value })} maxLength={200} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+          <label htmlFor="signOff" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>Preferred Sign-Off</label>
+          <input id="signOff" type="text" value={profile.preferredSignOff ?? ""} onChange={(e) => setProfile({ ...profile, preferredSignOff: e.target.value })} maxLength={200} className={inputClass} style={inputStyle} />
         </div>
-        <button type="submit" disabled={saving} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{saving ? "Saving..." : "Save Profile"}</button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          style={{ background: "#FF6B2C" }}
+        >
+          {saving ? "Saving..." : "Save Profile"}
+        </button>
       </form>
 
-      <div className="border-t pt-6">
-        <h3 className="text-sm font-medium text-gray-900">Writing Style</h3>
+      <div className="pt-6" style={{ borderTop: "1px solid rgba(15,29,47,0.08)" }}>
+        <h3 className="text-sm font-medium" style={{ color: "#0F1D2F" }}>Writing Style</h3>
         {profile.writingStyleSummary ? (
-          <p className="mt-1 text-sm text-gray-600">{profile.writingStyleSummary}</p>
+          <p className="mt-1 text-sm" style={{ color: "#64748B" }}>{profile.writingStyleSummary}</p>
         ) : (
-          <p className="mt-1 text-sm text-gray-400">No writing style captured yet</p>
+          <p className="mt-1 text-sm" style={{ color: "#94A3B8" }}>No writing style captured yet</p>
         )}
         {!showWritingCapture ? (
-          <button type="button" onClick={() => setShowWritingCapture(true)} className="mt-2 text-sm text-blue-600 hover:text-blue-800">Re-capture writing style</button>
+          <button type="button" onClick={() => setShowWritingCapture(true)} className="mt-2 text-sm font-medium" style={{ color: "#FF6B2C" }}>Re-capture writing style</button>
         ) : (
           <div className="mt-3 space-y-2">
-            <textarea value={samples} onChange={(e) => setSamples(e.target.value)} rows={5} className="block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="Paste writing samples separated by ---" aria-label="Writing samples" />
+            <textarea value={samples} onChange={(e) => setSamples(e.target.value)} rows={5} className={`block w-full rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]`} style={inputStyle} placeholder="Paste writing samples separated by ---" aria-label="Writing samples" />
             <div className="flex gap-2">
-              <button type="button" onClick={handleRecaptureStyle} disabled={analyzingStyle} className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{analyzingStyle ? "Analyzing..." : "Analyze"}</button>
-              <button type="button" onClick={() => setShowWritingCapture(false)} className="text-sm text-gray-500 hover:text-gray-700">Cancel</button>
+              <button type="button" onClick={handleRecaptureStyle} disabled={analyzingStyle} className="rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50" style={{ background: "#FF6B2C" }}>{analyzingStyle ? "Analyzing..." : "Analyze"}</button>
+              <button type="button" onClick={() => setShowWritingCapture(false)} className="text-sm" style={{ color: "#94A3B8" }}>Cancel</button>
             </div>
           </div>
         )}

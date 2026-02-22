@@ -16,9 +16,9 @@ import { AgentExecutor } from "@/server/services/agent-executor";
 import { ClaudeRuntime } from "@/server/agents/claude-runtime";
 import type { StageDefinition } from "@/types/workflow";
 
-// Approximate cost per token for claude-sonnet-4 (input: $3/MTok, output: $15/MTok)
-const INPUT_COST_PER_TOKEN = 3 / 1_000_000;
-const OUTPUT_COST_PER_TOKEN = 15 / 1_000_000;
+// Approximate cost per token for claude-opus-4 (input: $15/MTok, output: $75/MTok)
+const INPUT_COST_PER_TOKEN = 15 / 1_000_000;
+const OUTPUT_COST_PER_TOKEN = 75 / 1_000_000;
 
 export async function GET(
   _request: NextRequest,
@@ -293,7 +293,7 @@ export async function POST(
 
           for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
             const response = await anthropic.messages.create({
-              model: "claude-sonnet-4-20250514",
+              model: "claude-opus-4-6",
               max_tokens: 16384,
               system: systemPrompt,
               messages: currentMessages,
@@ -339,7 +339,7 @@ export async function POST(
                 );
 
                 try {
-                  await agentExecutor.execute(id);
+                  const stageResult = await agentExecutor.execute(id);
 
                   // Reload agent to get updated stage info
                   const updatedAgent = await prisma.agentInstance.findUniqueOrThrow({
@@ -351,6 +351,11 @@ export async function POST(
                     success: true,
                     completedStage: stageDefinition?.name,
                     nextStage: updatedAgent.currentStage,
+                    stageOutput: stageResult.output,
+                    toolCallResults: stageResult.toolCalls.map((tc) => ({
+                      tool: tc.name,
+                      input: tc.input,
+                    })),
                   };
 
                   controller.enqueue(

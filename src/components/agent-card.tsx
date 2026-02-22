@@ -1,14 +1,14 @@
 import Link from "next/link";
 import type { Decimal } from "@prisma/client/runtime/library";
 
-const stateColors: Record<string, string> = {
-  CREATED: "bg-gray-100 text-gray-800",
-  RUNNING: "bg-green-100 text-green-800",
-  BLOCKED: "bg-red-100 text-red-800",
-  PAUSED: "bg-yellow-100 text-yellow-800",
-  COMPLETED: "bg-blue-100 text-blue-800",
-  FAILED: "bg-red-100 text-red-800",
-  ARCHIVED: "bg-gray-100 text-gray-500",
+const stateStyles: Record<string, { bg: string; color: string }> = {
+  CREATED: { bg: "rgba(15,29,47,0.06)", color: "#94A3B8" },
+  RUNNING: { bg: "rgba(22,163,74,0.1)", color: "#16A34A" },
+  BLOCKED: { bg: "rgba(220,38,38,0.1)", color: "#DC2626" },
+  PAUSED: { bg: "rgba(202,138,4,0.1)", color: "#CA8A04" },
+  COMPLETED: { bg: "rgba(255,107,44,0.1)", color: "#FF6B2C" },
+  FAILED: { bg: "rgba(220,38,38,0.1)", color: "#DC2626" },
+  ARCHIVED: { bg: "rgba(15,29,47,0.06)", color: "#94A3B8" },
 };
 
 interface AgentCardProps {
@@ -27,37 +27,45 @@ export function AgentCard({ agent }: AgentCardProps) {
   const spent = Number(agent.costSpent);
   const budget = Number(agent.costBudget);
   const costPct = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
+  const style = stateStyles[agent.state] ?? stateStyles.CREATED;
 
   return (
     <Link
       href={`/dashboard/agents/${agent.id}`}
-      className="block rounded-lg border border-gray-200 bg-white p-5 transition-shadow hover:shadow-md"
+      className="block rounded-lg bg-white p-5 transition-shadow hover:shadow-md"
+      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
     >
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="font-semibold text-gray-900">{agent.persona.name}</h3>
+        <h3 className="font-semibold" style={{ color: "#0F1D2F" }}>
+          {agent.persona.name}
+        </h3>
         <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${stateColors[agent.state] ?? "bg-gray-100 text-gray-800"}`}
+          className="rounded-full px-2.5 py-0.5 text-xs font-medium"
+          style={{ background: style.bg, color: style.color }}
         >
           {agent.state}
         </span>
       </div>
-      <p className="mb-3 text-sm text-gray-500">
+      <p className="mb-3 text-sm" style={{ color: "#94A3B8" }}>
         {agent.workflowTemplate.name}
       </p>
-      <div className="mb-1 flex justify-between text-xs text-gray-500">
+      <div className="mb-1 flex justify-between text-xs" style={{ color: "#94A3B8" }}>
         <span>Cost</span>
         <span>
           ${spent.toFixed(2)} / ${budget.toFixed(2)}
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+      <div
+        className="h-2 w-full overflow-hidden rounded-full"
+        style={{ background: "rgba(15,29,47,0.06)" }}
+      >
         <div
-          className="h-full rounded-full bg-blue-500"
-          style={{ width: `${costPct}%` }}
+          className="h-full rounded-full"
+          style={{ width: `${costPct}%`, background: "#FF6B2C" }}
         />
       </div>
       {agent.lastActivityAt && (
-        <p className="mt-3 text-xs text-gray-400">
+        <p className="mt-3 text-xs" style={{ color: "#94A3B8" }}>
           Last active:{" "}
           {new Date(agent.lastActivityAt).toLocaleDateString()}
         </p>

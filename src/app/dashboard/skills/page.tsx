@@ -24,11 +24,17 @@ export default async function SkillsPage() {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Skills</h1>
+        <h1
+          className="text-2xl font-bold"
+          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+        >
+          Skills
+        </h1>
         {isAdmin && (
           <Link
             href="/dashboard/skills/new"
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-white"
+            style={{ background: "#FF6B2C" }}
             data-testid="create-skill-link"
           >
             <Plus className="h-4 w-4" />

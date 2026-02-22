@@ -117,7 +117,6 @@ export default async function IntegrationsPage() {
         lastCheckedAt: null as string | null,
       };
     }
-    // claude-code uses ANTHROPIC_API_KEY from env as fallback
     if (name === "claude-code" && hasAnthropicKey) {
       const cred = credMap.get(name);
       return {
@@ -127,7 +126,6 @@ export default async function IntegrationsPage() {
         lastCheckedAt: cred?.lastCheckedAt?.toISOString() ?? null,
       };
     }
-    // web-research is built into the Anthropic API, always connected
     if (name === "web-research") {
       return {
         name,
@@ -149,7 +147,12 @@ export default async function IntegrationsPage() {
 
   return (
     <div>
-      <h1 className="mb-6 text-2xl font-bold text-gray-900">Integrations</h1>
+      <h1
+        className="mb-6 text-2xl font-bold"
+        style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+      >
+        Integrations
+      </h1>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {INTEGRATIONS_CONFIG.map((config) => {

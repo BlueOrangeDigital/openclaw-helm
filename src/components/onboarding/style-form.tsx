@@ -40,36 +40,90 @@ export function StyleForm() {
     }
   }
 
+  const selectClass =
+    "mt-1 block w-full rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
+  const selectStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {error && (
+        <p className="text-sm" style={{ color: "#DC2626" }} role="alert">
+          {error}
+        </p>
+      )}
       <div>
-        <label htmlFor="tone" className="block text-sm font-medium text-gray-700">Tone</label>
-        <select id="tone" value={tone} onChange={(e) => setTone(e.target.value)} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2">
+        <label htmlFor="tone" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          Tone
+        </label>
+        <select
+          id="tone"
+          value={tone}
+          onChange={(e) => setTone(e.target.value)}
+          className={selectClass}
+          style={selectStyle}
+        >
           <option value="">Select a tone</option>
           {TONE_OPTIONS.map((opt) => (
-            <option key={opt} value={opt}>{opt.charAt(0).toUpperCase() + opt.slice(1)}</option>
+            <option key={opt} value={opt}>
+              {opt.charAt(0).toUpperCase() + opt.slice(1)}
+            </option>
           ))}
         </select>
       </div>
       <fieldset>
-        <legend className="block text-sm font-medium text-gray-700">Formality Level</legend>
+        <legend className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          Formality Level
+        </legend>
         <div className="mt-2 space-y-2">
           {FORMALITY_OPTIONS.map((opt) => (
             <label key={opt} className="flex items-center gap-2">
-              <input type="radio" name="formalityLevel" value={opt} checked={formalityLevel === opt} onChange={(e) => setFormalityLevel(e.target.value)} />
-              <span className="text-sm">{opt.charAt(0).toUpperCase() + opt.slice(1)}</span>
+              <input
+                type="radio"
+                name="formalityLevel"
+                value={opt}
+                checked={formalityLevel === opt}
+                onChange={(e) => setFormalityLevel(e.target.value)}
+                style={{ accentColor: "#FF6B2C" }}
+              />
+              <span className="text-sm" style={{ color: "#0F1D2F" }}>
+                {opt.charAt(0).toUpperCase() + opt.slice(1)}
+              </span>
             </label>
           ))}
         </div>
       </fieldset>
       <div>
-        <label htmlFor="signOff" className="block text-sm font-medium text-gray-700">Preferred Sign-Off</label>
-        <input id="signOff" type="text" value={preferredSignOff} onChange={(e) => setPreferredSignOff(e.target.value)} maxLength={200} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="e.g. Best, Josh" />
+        <label htmlFor="signOff" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          Preferred Sign-Off
+        </label>
+        <input
+          id="signOff"
+          type="text"
+          value={preferredSignOff}
+          onChange={(e) => setPreferredSignOff(e.target.value)}
+          maxLength={200}
+          className={selectClass}
+          style={selectStyle}
+          placeholder="e.g. Best, Josh"
+        />
       </div>
       <div className="flex items-center justify-between pt-4">
-        <button type="button" onClick={() => router.push("/onboarding/writing")} className="text-sm text-gray-500 hover:text-gray-700">Skip for now</button>
-        <button type="submit" disabled={saving} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{saving ? "Saving..." : "Next"}</button>
+        <button
+          type="button"
+          onClick={() => router.push("/onboarding/writing")}
+          className="text-sm"
+          style={{ color: "#94A3B8" }}
+        >
+          Skip for now
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          style={{ background: "#FF6B2C" }}
+        >
+          {saving ? "Saving..." : "Next"}
+        </button>
       </div>
     </form>
   );

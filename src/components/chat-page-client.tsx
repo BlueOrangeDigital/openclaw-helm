@@ -69,12 +69,22 @@ export function ChatPageClient({
         onNew={handleNewConversation}
       />
       <div className="flex flex-1 flex-col">
-        <div className="flex items-center gap-2 border-b border-gray-200 px-4 py-3">
-          <h2 className="text-sm font-semibold text-gray-900">{personaName}</h2>
+        <div
+          className="flex items-center gap-2 px-4 py-3"
+          style={{ borderBottom: "1px solid rgba(15,29,47,0.08)" }}
+        >
+          <h2
+            className="text-sm font-semibold"
+            style={{ color: "#0F1D2F" }}
+          >
+            {personaName}
+          </h2>
         </div>
         {loadingMessages ? (
           <div className="flex flex-1 items-center justify-center">
-            <p className="text-sm text-gray-400">Loading...</p>
+            <p className="text-sm" style={{ color: "#94A3B8" }}>
+              Loading...
+            </p>
           </div>
         ) : (
           <ChatInterface

@@ -50,10 +50,21 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
     }
   }
 
+  const inputClass =
+    "w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none";
+  const inputStyle = {
+    border: "1px solid rgba(15,29,47,0.15)",
+    color: "#0F1D2F",
+  };
+  const focusStyle = "focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
+
   return (
     <form onSubmit={handleSubmit} className="max-w-lg space-y-5">
       {error && (
-        <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+        <div
+          className="rounded-md p-3 text-sm"
+          style={{ background: "rgba(220,38,38,0.08)", color: "#DC2626" }}
+        >
           {error}
         </div>
       )}
@@ -61,7 +72,8 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
       <div>
         <label
           htmlFor="personaId"
-          className="mb-1 block text-sm font-medium text-gray-700"
+          className="mb-1 block text-sm font-medium"
+          style={{ color: "#0F1D2F" }}
         >
           Persona
         </label>
@@ -69,7 +81,8 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
           id="personaId"
           name="personaId"
           required
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          className={`${inputClass} ${focusStyle}`}
+          style={inputStyle}
         >
           {personas.map((p) => (
             <option key={p.id} value={p.id}>
@@ -82,7 +95,8 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
       <div>
         <label
           htmlFor="workflowTemplateId"
-          className="mb-1 block text-sm font-medium text-gray-700"
+          className="mb-1 block text-sm font-medium"
+          style={{ color: "#0F1D2F" }}
         >
           Workflow
         </label>
@@ -90,7 +104,8 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
           id="workflowTemplateId"
           name="workflowTemplateId"
           required
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          className={`${inputClass} ${focusStyle}`}
+          style={inputStyle}
         >
           {workflows.map((w) => (
             <option key={w.id} value={w.id}>
@@ -103,7 +118,8 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
       <div>
         <label
           htmlFor="pollingIntervalMin"
-          className="mb-1 block text-sm font-medium text-gray-700"
+          className="mb-1 block text-sm font-medium"
+          style={{ color: "#0F1D2F" }}
         >
           Polling Interval (minutes)
         </label>
@@ -114,14 +130,16 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
           min={5}
           max={1440}
           defaultValue={30}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          className={`${inputClass} ${focusStyle}`}
+          style={inputStyle}
         />
       </div>
 
       <div>
         <label
           htmlFor="costBudget"
-          className="mb-1 block text-sm font-medium text-gray-700"
+          className="mb-1 block text-sm font-medium"
+          style={{ color: "#0F1D2F" }}
         >
           Cost Budget ($)
         </label>
@@ -132,14 +150,16 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
           min={0.01}
           step={0.01}
           defaultValue={10}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          className={`${inputClass} ${focusStyle}`}
+          style={inputStyle}
         />
       </div>
 
       <button
         type="submit"
         disabled={loading}
-        className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        style={{ background: "#FF6B2C" }}
       >
         {loading ? "Creating..." : "Create Agent"}
       </button>

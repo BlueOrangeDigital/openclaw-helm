@@ -23,11 +23,12 @@ export function SkillsPageClient({ skills, isAdmin }: SkillsPageClientProps) {
         <button
           type="button"
           onClick={() => setSelectedCategory("ALL")}
-          className={`rounded-full px-3 py-1 text-sm font-medium ${
+          className="rounded-full px-3 py-1 text-sm font-medium"
+          style={
             selectedCategory === "ALL"
-              ? "bg-blue-600 text-white"
-              : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-          }`}
+              ? { background: "#FF6B2C", color: "#FFFFFF" }
+              : { background: "rgba(15,29,47,0.06)", color: "#64748B" }
+          }
         >
           All
         </button>
@@ -36,11 +37,12 @@ export function SkillsPageClient({ skills, isAdmin }: SkillsPageClientProps) {
             key={cat}
             type="button"
             onClick={() => setSelectedCategory(cat)}
-            className={`rounded-full px-3 py-1 text-sm font-medium ${
+            className="rounded-full px-3 py-1 text-sm font-medium"
+            style={
               selectedCategory === cat
-                ? "bg-blue-600 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
+                ? { background: "#FF6B2C", color: "#FFFFFF" }
+                : { background: "rgba(15,29,47,0.06)", color: "#64748B" }
+            }
           >
             {cat}
           </button>
@@ -48,7 +50,7 @@ export function SkillsPageClient({ skills, isAdmin }: SkillsPageClientProps) {
       </div>
 
       {filtered.length === 0 ? (
-        <p className="text-sm text-gray-500" data-testid="empty-message">
+        <p className="text-sm" style={{ color: "#94A3B8" }} data-testid="empty-message">
           No skills found.
         </p>
       ) : (

@@ -19,7 +19,7 @@ export default function OnboardingCompletePage() {
 
   return (
     <div className="flex items-center justify-center py-12">
-      <p className="text-gray-500">Completing setup...</p>
+      <p style={{ color: "#94A3B8" }}>Completing setup...</p>
     </div>
   );
 }

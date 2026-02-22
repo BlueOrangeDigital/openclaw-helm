@@ -9,59 +9,66 @@ export default async function AuditPage() {
     take: 100,
   });
 
+  const thStyle = { color: "#94A3B8" };
+
   return (
     <div>
-      <h1 className="mb-6 text-2xl font-bold text-gray-900">Audit Log</h1>
+      <h1
+        className="mb-6 text-2xl font-bold"
+        style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+      >
+        Audit Log
+      </h1>
 
       {logs.length === 0 ? (
-        <p className="text-sm text-gray-500">No audit logs found.</p>
+        <p className="text-sm" style={{ color: "#94A3B8" }}>
+          No audit logs found.
+        </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+        <div
+          className="overflow-x-auto rounded-lg bg-white"
+          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+        >
+          <table className="min-w-full">
+            <thead style={{ borderBottom: "1px solid rgba(15,29,47,0.06)" }}>
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Timestamp
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Actor
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Action
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Resource
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Outcome
-                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Timestamp</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Actor</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Action</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Resource</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Outcome</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody>
               {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-gray-50">
-                  <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-500">
+                <tr
+                  key={log.id}
+                  className="hover:bg-[#F7F5F0]"
+                  style={{ borderBottom: "1px solid rgba(15,29,47,0.04)" }}
+                >
+                  <td className="whitespace-nowrap px-4 py-3 text-sm" style={{ color: "#94A3B8" }}>
                     {new Date(log.timestamp).toLocaleString()}
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-700">
-                    <span className="text-xs text-gray-400">
+                  <td className="px-4 py-3 text-sm" style={{ color: "#0F1D2F" }}>
+                    <span className="text-xs" style={{ color: "#94A3B8" }}>
                       {log.actorType}:
                     </span>{" "}
                     {log.actorId}
                   </td>
-                  <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                  <td className="px-4 py-3 text-sm font-medium" style={{ color: "#0F1D2F" }}>
                     {log.action}
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-700">
+                  <td className="px-4 py-3 text-sm" style={{ color: "#64748B" }}>
                     {log.resourceType}/{log.resourceId}
                   </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
+                      className="inline-block rounded-full px-2 py-0.5 text-xs font-medium"
+                      style={
                         log.outcome === "success"
-                          ? "bg-green-100 text-green-800"
-                          : "bg-red-100 text-red-800"
-                      }`}
+                          ? { background: "rgba(22,163,74,0.1)", color: "#16A34A" }
+                          : { background: "rgba(220,38,38,0.1)", color: "#DC2626" }
+                      }
                     >
                       {log.outcome}
                     </span>

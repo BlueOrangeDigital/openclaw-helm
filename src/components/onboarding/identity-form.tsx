@@ -2,27 +2,45 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { INDUSTRY_OPTIONS } from "@/lib/validation";
 
-export function IdentityForm() {
+const DEPARTMENTS = [
+  "Operations",
+  "Sales",
+  "Marketing",
+  "Development",
+  "Leadership",
+  "HR",
+] as const;
+
+interface IdentityFormProps {
+  userName: string;
+}
+
+export function IdentityForm({ userName }: IdentityFormProps) {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [company, setCompany] = useState("");
-  const [companyDescription, setCompanyDescription] = useState("");
-  const [industry, setIndustry] = useState("");
+  const [departments, setDepartments] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function toggleDepartment(dept: string) {
+    setDepartments((prev) =>
+      prev.includes(dept) ? prev.filter((d) => d !== dept) : [...prev, dept]
+    );
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError(null);
 
-    const data: Record<string, string> = {};
+    const data: Record<string, string> = {
+      company: "Blue Orange Digital",
+      companyDescription: "Data and analytics consulting firm",
+      industry: "Technology",
+    };
     if (title) data.title = title;
-    if (company) data.company = company;
-    if (companyDescription) data.companyDescription = companyDescription;
-    if (industry) data.industry = industry;
+    if (departments.length > 0) data.department = departments.join(", ");
 
     try {
       const res = await fetch("/api/profile", {
@@ -42,33 +60,102 @@ export function IdentityForm() {
     }
   }
 
+  const inputClass =
+    "mt-1 block w-full rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
+  const inputStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {error && (
+        <p className="text-sm" style={{ color: "#DC2626" }} role="alert">
+          {error}
+        </p>
+      )}
       <div>
-        <label htmlFor="title" className="block text-sm font-medium text-gray-700">Title</label>
-        <input id="title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="e.g. CEO, VP Marketing" />
+        <label htmlFor="name" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          Name
+        </label>
+        <input
+          id="name"
+          type="text"
+          value={userName}
+          disabled
+          className="mt-1 block w-full rounded-md px-3 py-2 text-sm"
+          style={{ border: "1px solid rgba(15,29,47,0.08)", background: "#F7F5F0", color: "#94A3B8" }}
+        />
       </div>
       <div>
-        <label htmlFor="company" className="block text-sm font-medium text-gray-700">Company</label>
-        <input id="company" type="text" value={company} onChange={(e) => setCompany(e.target.value)} maxLength={200} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="e.g. Blue Orange Digital" />
+        <label htmlFor="company" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          Company
+        </label>
+        <input
+          id="company"
+          type="text"
+          value="Blue Orange Digital"
+          disabled
+          className="mt-1 block w-full rounded-md px-3 py-2 text-sm"
+          style={{ border: "1px solid rgba(15,29,47,0.08)", background: "#F7F5F0", color: "#94A3B8" }}
+        />
       </div>
       <div>
-        <label htmlFor="companyDescription" className="block text-sm font-medium text-gray-700">Company Description</label>
-        <textarea id="companyDescription" value={companyDescription} onChange={(e) => setCompanyDescription(e.target.value)} maxLength={2000} rows={3} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="Brief description of what your company does" />
+        <label htmlFor="title" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          Title / Role
+        </label>
+        <input
+          id="title"
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={100}
+          className={inputClass}
+          style={inputStyle}
+          placeholder="e.g. CEO, VP Marketing, Solutions Architect"
+        />
       </div>
-      <div>
-        <label htmlFor="industry" className="block text-sm font-medium text-gray-700">Industry</label>
-        <select id="industry" value={industry} onChange={(e) => setIndustry(e.target.value)} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2">
-          <option value="">Select an industry</option>
-          {INDUSTRY_OPTIONS.map((opt) => (
-            <option key={opt} value={opt}>{opt}</option>
+      <fieldset>
+        <legend className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          Department
+        </legend>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {DEPARTMENTS.map((dept) => (
+            <label
+              key={dept}
+              className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors"
+              style={
+                departments.includes(dept)
+                  ? { border: "1px solid #FF6B2C", background: "rgba(255,107,44,0.06)", color: "#0F1D2F" }
+                  : { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" }
+              }
+            >
+              <input
+                type="checkbox"
+                checked={departments.includes(dept)}
+                onChange={() => toggleDepartment(dept)}
+                className="h-4 w-4 rounded"
+                style={{ accentColor: "#FF6B2C" }}
+              />
+              {dept}
+            </label>
           ))}
-        </select>
-      </div>
+        </div>
+      </fieldset>
       <div className="flex items-center justify-between pt-4">
-        <button type="button" onClick={() => router.push("/onboarding/style")} className="text-sm text-gray-500 hover:text-gray-700">Skip for now</button>
-        <button type="submit" disabled={saving} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{saving ? "Saving..." : "Next"}</button>
+        <button
+          type="button"
+          onClick={() => router.push("/onboarding/style")}
+          className="text-sm"
+          style={{ color: "#94A3B8" }}
+        >
+          Skip for now
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          style={{ background: "#FF6B2C" }}
+        >
+          {saving ? "Saving..." : "Next"}
+        </button>
       </div>
     </form>
   );

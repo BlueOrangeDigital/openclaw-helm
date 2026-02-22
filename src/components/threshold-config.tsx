@@ -38,36 +38,39 @@ export function ThresholdConfig({
   };
 
   return (
-    <div className="mt-3 space-y-2 border-t border-gray-100 pt-3">
+    <div className="mt-3 space-y-2 pt-3" style={{ borderTop: "1px solid rgba(15,29,47,0.06)" }}>
       <div className="flex items-center gap-2">
-        <label className="text-xs text-gray-500 w-20">Budget ($)</label>
+        <label className="text-xs w-20" style={{ color: "#94A3B8" }}>Budget ($)</label>
         <input
           type="number"
           value={budgetVal}
           onChange={(e) => setBudgetVal(Number(e.target.value))}
-          className="w-20 rounded border border-gray-200 px-2 py-1 text-xs"
+          className="w-20 rounded px-2 py-1 text-xs"
+          style={{ border: "1px solid rgba(15,29,47,0.12)", color: "#0F1D2F" }}
           min={0}
           step={0.01}
         />
       </div>
       <div className="flex items-center gap-2">
-        <label className="text-xs text-gray-500 w-20">Warning %</label>
+        <label className="text-xs w-20" style={{ color: "#94A3B8" }}>Warning %</label>
         <input
           type="number"
           value={warning}
           onChange={(e) => setWarning(Number(e.target.value))}
-          className="w-20 rounded border border-gray-200 px-2 py-1 text-xs"
+          className="w-20 rounded px-2 py-1 text-xs"
+          style={{ border: "1px solid rgba(15,29,47,0.12)", color: "#0F1D2F" }}
           min={1}
           max={100}
         />
       </div>
       <div className="flex items-center gap-2">
-        <label className="text-xs text-gray-500 w-20">Pause %</label>
+        <label className="text-xs w-20" style={{ color: "#94A3B8" }}>Pause %</label>
         <input
           type="number"
           value={pause}
           onChange={(e) => setPause(Number(e.target.value))}
-          className="w-20 rounded border border-gray-200 px-2 py-1 text-xs"
+          className="w-20 rounded px-2 py-1 text-xs"
+          style={{ border: "1px solid rgba(15,29,47,0.12)", color: "#0F1D2F" }}
           min={1}
           max={200}
         />
@@ -75,7 +78,8 @@ export function ThresholdConfig({
       <button
         onClick={handleSave}
         disabled={saving}
-        className="rounded bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        className="rounded px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+        style={{ background: "#FF6B2C" }}
       >
         {saving ? "Saving..." : "Save"}
       </button>
