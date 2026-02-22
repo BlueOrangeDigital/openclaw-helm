@@ -12,6 +12,7 @@ const mockSlack = {
 
 const mockCredentialStore = {
   retrieve: vi.fn(),
+  decrypt: vi.fn((val: string) => `decrypted:${val}`),
 } as unknown as CredentialStore;
 
 const mockPrisma = {
@@ -21,6 +22,15 @@ const mockPrisma = {
   },
   auditLog: {
     findMany: vi.fn(),
+  },
+  slackApp: {
+    findUnique: vi.fn(),
+  },
+  chatConversation: {
+    create: vi.fn(),
+  },
+  slackThreadMapping: {
+    create: vi.fn(),
   },
 } as unknown as PrismaClient;
 
@@ -560,6 +570,149 @@ describe("NotificationService", () => {
       await service.sendStageCompletion("nonexistent", "research", "summary");
 
       expect(mockSlack.postMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("SlackApp bot token priority", () => {
+    it("uses SlackApp.botToken when available (Priority 1)", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked((mockPrisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValue({
+        id: "sa-1",
+        personaId: "persona_1",
+        status: "ACTIVE",
+        botToken: "encrypted-bot-token",
+        channelId: "C_APP_CHANNEL",
+      });
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+
+      await service.sendStageCompletion("agent_1", "research", "Done");
+
+      // Should have called healthCheck with decrypted SlackApp bot token
+      expect(mockSlack.healthCheck).toHaveBeenCalledWith({
+        botToken: "decrypted:encrypted-bot-token",
+      });
+      // Should NOT have tried credential store
+      expect(mockCredentialStore.retrieve).not.toHaveBeenCalled();
+    });
+
+    it("falls back to CredentialStore when no SlackApp exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked((mockPrisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValue(null);
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+
+      await service.sendStageCompletion("agent_1", "research", "Done");
+
+      expect(mockCredentialStore.retrieve).toHaveBeenCalledWith("user_1", "slack");
+    });
+
+    it("falls back to CredentialStore when SlackApp is not ACTIVE", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked((mockPrisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValue({
+        id: "sa-1",
+        personaId: "persona_1",
+        status: "PENDING_INSTALL",
+        botToken: "encrypted-bot-token",
+        channelId: null,
+      });
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+
+      await service.sendStageCompletion("agent_1", "research", "Done");
+
+      expect(mockCredentialStore.retrieve).toHaveBeenCalledWith("user_1", "slack");
+    });
+  });
+
+  describe("initializeThread with SlackThreadMapping", () => {
+    it("creates SlackThreadMapping when SlackApp exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked((mockPrisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValue({
+        id: "sa-1",
+        personaId: "persona_1",
+        status: "ACTIVE",
+        botToken: "encrypted-bot-token",
+        channelId: "C_APP_CHANNEL",
+      });
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({
+        ts: "1234567890.000001",
+      });
+      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue({} as never);
+      vi.mocked((mockPrisma as unknown as { chatConversation: { create: ReturnType<typeof vi.fn> } }).chatConversation.create).mockResolvedValue({
+        id: "conv-1",
+      });
+      vi.mocked((mockPrisma as unknown as { slackThreadMapping: { create: ReturnType<typeof vi.fn> } }).slackThreadMapping.create).mockResolvedValue({});
+
+      await service.initializeThread("agent_1");
+
+      // Should have created a ChatConversation
+      expect((mockPrisma as unknown as { chatConversation: { create: ReturnType<typeof vi.fn> } }).chatConversation.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          personaId: "persona_1",
+          agentInstanceId: "agent_1",
+          userId: "user_1",
+          title: "Campaign: Test Persona",
+        }),
+      });
+
+      // Should have created a SlackThreadMapping
+      expect((mockPrisma as unknown as { slackThreadMapping: { create: ReturnType<typeof vi.fn> } }).slackThreadMapping.create).toHaveBeenCalledWith({
+        data: {
+          slackAppId: "sa-1",
+          threadTs: "1234567890.000001",
+          channelId: "C_APP_CHANNEL",
+          conversationId: "conv-1",
+          agentInstanceId: "agent_1",
+        },
+      });
+    });
+
+    it("does not create SlackThreadMapping when no SlackApp exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked((mockPrisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValue(null);
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({
+        ts: "1234567890.000001",
+      });
+      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue({} as never);
+
+      await service.initializeThread("agent_1");
+
+      expect((mockPrisma as unknown as { slackThreadMapping: { create: ReturnType<typeof vi.fn> } }).slackThreadMapping.create).not.toHaveBeenCalled();
+    });
+
+    it("does not create SlackThreadMapping when SlackApp has no channelId", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked((mockPrisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValue({
+        id: "sa-1",
+        personaId: "persona_1",
+        status: "ACTIVE",
+        botToken: "encrypted-bot-token",
+        channelId: null,
+      });
+      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
+      vi.mocked(mockSlack.postMessage).mockResolvedValue({
+        ts: "1234567890.000001",
+      });
+      vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue({} as never);
+
+      await service.initializeThread("agent_1");
+
+      expect((mockPrisma as unknown as { slackThreadMapping: { create: ReturnType<typeof vi.fn> } }).slackThreadMapping.create).not.toHaveBeenCalled();
     });
   });
 });

@@ -4,6 +4,7 @@ import type { CredentialStore } from "../integrations/credential-store";
 
 interface AgentWithPersona {
   id: string;
+  personaId: string;
   slackThreadTs: string | null;
   persona: {
     name: string;
@@ -32,7 +33,19 @@ export class NotificationService {
   }
 
   private async initSlack(agent: AgentWithPersona): Promise<void> {
-    // Try credential store first
+    // Priority 1: SlackApp bot token (per-persona dedicated app)
+    if (this.credentialStore) {
+      const slackApp = await this.prisma.slackApp.findUnique({
+        where: { personaId: agent.personaId },
+      });
+      if (slackApp && slackApp.status === "ACTIVE" && slackApp.botToken) {
+        const decrypted = this.credentialStore.decrypt(slackApp.botToken);
+        await this.slack.healthCheck({ botToken: decrypted });
+        return;
+      }
+    }
+
+    // Priority 2: CredentialStore (shared workspace credentials)
     if (this.credentialStore) {
       try {
         const creds = await this.credentialStore.retrieve(
@@ -46,7 +59,7 @@ export class NotificationService {
       }
     }
 
-    // Fall back to legacy bot token on persona
+    // Priority 3: Legacy bot token on persona
     if (agent.persona.slackBotToken) {
       await this.slack.healthCheck({ botToken: agent.persona.slackBotToken });
       return;
@@ -105,6 +118,30 @@ export class NotificationService {
         where: { id: agentId },
         data: { slackThreadTs: ts },
       });
+
+      // Create SlackThreadMapping if a SlackApp exists for this persona
+      const slackApp = await this.prisma.slackApp.findUnique({
+        where: { personaId: agent.personaId },
+      });
+      if (slackApp && slackApp.channelId) {
+        const conversation = await this.prisma.chatConversation.create({
+          data: {
+            personaId: agent.personaId,
+            agentInstanceId: agent.id,
+            userId: agent.persona.ownerUserId,
+            title: `Campaign: ${agent.persona.name}`,
+          },
+        });
+        await this.prisma.slackThreadMapping.create({
+          data: {
+            slackAppId: slackApp.id,
+            threadTs: ts,
+            channelId: slackApp.channelId,
+            conversationId: conversation.id,
+            agentInstanceId: agent.id,
+          },
+        });
+      }
     }
   }
 
