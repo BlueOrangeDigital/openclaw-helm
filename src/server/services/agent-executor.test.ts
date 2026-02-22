@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AgentExecutor } from "./agent-executor";
+import type { StageExecutionResult } from "@/server/agents/claude-runtime";
+
+vi.mock("@/server/agents/stage-prompt-builder", () => ({
+  buildStageSystemPrompt: vi.fn().mockReturnValue("system prompt"),
+}));
+
+import { buildStageSystemPrompt } from "@/server/agents/stage-prompt-builder";
 
 describe("AgentExecutor", () => {
   const mockPrisma = {
@@ -14,12 +21,57 @@ describe("AgentExecutor", () => {
 
   const mockWorkflowEngine = {
     evaluateStage: vi.fn(),
+    advanceStage: vi.fn(),
   };
 
-  const mockCostTracking = {};
-  const mockLifecycle = {};
+  const mockCostTracking = {
+    recordUsage: vi.fn(),
+  };
+
+  const mockLifecycle = {
+    transition: vi.fn(),
+  };
+
+  const mockRuntime = {
+    executeStage: vi.fn(),
+  };
 
   let executor: AgentExecutor;
+
+  const mockAgent = {
+    id: "agent-1",
+    state: "RUNNING",
+    currentStage: "research",
+    stageContext: {},
+    costSpent: { toNumber: () => 0 },
+    costBudget: { toNumber: () => 100 },
+    persona: {
+      id: "persona-1",
+      name: "Mikey",
+      ownerUserId: "user-1",
+      personalityConfig: { description: "A BDR agent" },
+    },
+    workflowTemplate: {
+      id: "wf-1",
+      name: "ABM Campaign",
+      stageDefinitions: [
+        {
+          name: "research",
+          description: "Research accounts",
+          tools: ["apollo.searchPeople"],
+          promptTemplate: "Find contacts",
+          successCriteria: "3 contacts found",
+          transitions: { onComplete: "outreach" },
+        },
+      ],
+    },
+  };
+
+  const mockStageResult: StageExecutionResult = {
+    output: "Found 3 contacts at Acme Corp",
+    tokensUsed: { input: 500, output: 200 },
+    toolCalls: [{ name: "apollo__searchPeople", input: { query: "Acme" } }],
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -28,90 +80,221 @@ describe("AgentExecutor", () => {
       mockWorkflowEngine as never,
       mockCostTracking as never,
       mockLifecycle as never,
+      mockRuntime as never,
     );
-  });
-
-  it("executes when agent is RUNNING — calls evaluateStage, updates lastActivityAt, creates auditLog", async () => {
-    const agentId = "agent-1";
-    const stage = { name: "research", approvalGate: false, transitions: { onComplete: null } };
-
-    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue({
-      id: agentId,
-      state: "RUNNING",
-      workflowTemplate: { stageDefinitions: [stage] },
-    });
-
-    mockWorkflowEngine.evaluateStage.mockResolvedValue({
-      action: "EXECUTE",
-      stage,
-    });
-
     mockPrisma.agentInstance.update.mockResolvedValue({});
     mockPrisma.auditLog.create.mockResolvedValue({});
-
-    await executor.execute(agentId);
-
-    expect(mockPrisma.agentInstance.findUniqueOrThrow).toHaveBeenCalledWith({
-      where: { id: agentId },
-      include: { workflowTemplate: true },
-    });
-
-    expect(mockWorkflowEngine.evaluateStage).toHaveBeenCalledWith(agentId);
-
-    expect(mockPrisma.agentInstance.update).toHaveBeenCalledWith({
-      where: { id: agentId },
-      data: { lastActivityAt: expect.any(Date) },
-    });
-
-    expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
-      data: {
-        actorType: "SYSTEM",
-        actorId: "system",
-        action: "STAGE_EXECUTED",
-        resourceType: "AgentInstance",
-        resourceId: agentId,
-        details: { stage: "research" },
-        outcome: "SUCCESS",
-        agentInstanceId: agentId,
-      },
-    });
   });
 
-  it("skips when agent is not RUNNING (e.g., PAUSED)", async () => {
-    const agentId = "agent-2";
-
+  it("skips when agent is not RUNNING", async () => {
     mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue({
-      id: agentId,
+      ...mockAgent,
       state: "PAUSED",
-      workflowTemplate: {},
     });
 
-    await executor.execute(agentId);
+    await executor.execute("agent-1");
 
     expect(mockWorkflowEngine.evaluateStage).not.toHaveBeenCalled();
-    expect(mockPrisma.agentInstance.update).not.toHaveBeenCalled();
-    expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
+    expect(mockRuntime.executeStage).not.toHaveBeenCalled();
   });
 
   it("skips when evaluateStage returns NEEDS_APPROVAL", async () => {
-    const agentId = "agent-3";
-    const stage = { name: "deploy", approvalGate: true, transitions: { onComplete: null } };
-
-    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue({
-      id: agentId,
-      state: "RUNNING",
-      workflowTemplate: { stageDefinitions: [stage] },
-    });
-
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
     mockWorkflowEngine.evaluateStage.mockResolvedValue({
       action: "NEEDS_APPROVAL",
-      stage,
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
     });
 
-    await executor.execute(agentId);
+    await executor.execute("agent-1");
 
-    expect(mockWorkflowEngine.evaluateStage).toHaveBeenCalledWith(agentId);
-    expect(mockPrisma.agentInstance.update).not.toHaveBeenCalled();
-    expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
+    expect(mockRuntime.executeStage).not.toHaveBeenCalled();
+  });
+
+  it("calls ClaudeRuntime.executeStage with built prompt and stage tools", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "EXECUTE",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockRuntime.executeStage.mockResolvedValue(mockStageResult);
+
+    await executor.execute("agent-1");
+
+    expect(buildStageSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        personaName: "Mikey",
+        stageName: "research",
+        tools: ["apollo.searchPeople"],
+      }),
+    );
+    expect(mockRuntime.executeStage).toHaveBeenCalledWith(
+      "system prompt",
+      expect.any(String),
+      ["apollo.searchPeople"],
+      10,
+      "user-1",
+    );
+  });
+
+  it("records cost after execution", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "EXECUTE",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockRuntime.executeStage.mockResolvedValue(mockStageResult);
+
+    await executor.execute("agent-1");
+
+    expect(mockCostTracking.recordUsage).toHaveBeenCalledWith(
+      "agent-1",
+      expect.any(Number),
+      expect.objectContaining({
+        userId: "user-1",
+        workflowTemplateId: "wf-1",
+        stageName: "research",
+        inputTokens: 500,
+        outputTokens: 200,
+      }),
+    );
+  });
+
+  it("stores output in stageContext and advances stage", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "EXECUTE",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockRuntime.executeStage.mockResolvedValue(mockStageResult);
+
+    await executor.execute("agent-1");
+
+    expect(mockPrisma.agentInstance.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "agent-1" },
+        data: expect.objectContaining({
+          stageContext: expect.objectContaining({
+            research: expect.objectContaining({
+              output: "Found 3 contacts at Acme Corp",
+            }),
+          }),
+        }),
+      }),
+    );
+
+    expect(mockWorkflowEngine.advanceStage).toHaveBeenCalledWith("agent-1", "complete");
+  });
+
+  it("creates audit log with stage output summary", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "EXECUTE",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockRuntime.executeStage.mockResolvedValue(mockStageResult);
+
+    await executor.execute("agent-1");
+
+    expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: "STAGE_EXECUTED",
+        details: expect.objectContaining({
+          stage: "research",
+          tokensUsed: { input: 500, output: 200 },
+          toolCallCount: 1,
+        }),
+      }),
+    });
+  });
+
+  it("transitions to FAILED on execution error", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "EXECUTE",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockRuntime.executeStage.mockRejectedValue(new Error("API rate limited"));
+
+    await executor.execute("agent-1");
+
+    expect(mockLifecycle.transition).toHaveBeenCalledWith(
+      "agent-1",
+      "FAILED",
+      "system",
+    );
+    expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: "STAGE_EXECUTION_FAILED",
+        outcome: "FAILURE",
+        details: expect.objectContaining({
+          error: "API rate limited",
+        }),
+      }),
+    });
+  });
+
+  it("passes empty knowledgeDocs (content retrieval deferred)", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "EXECUTE",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockRuntime.executeStage.mockResolvedValue(mockStageResult);
+
+    await executor.execute("agent-1");
+
+    expect(buildStageSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        knowledgeDocs: [],
+      }),
+    );
+  });
+
+  it("handles null stageContext gracefully", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue({
+      ...mockAgent,
+      stageContext: null,
+    });
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "EXECUTE",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockRuntime.executeStage.mockResolvedValue(mockStageResult);
+
+    await executor.execute("agent-1");
+
+    expect(buildStageSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        priorStageOutputs: {},
+      }),
+    );
+  });
+
+  it("passes prior stage outputs from stageContext", async () => {
+    const agentWithPriorWork = {
+      ...mockAgent,
+      stageContext: {
+        "account-selection": {
+          output: "Selected: Acme, Globex",
+          completedAt: "2026-02-22T10:00:00Z",
+        },
+      },
+    };
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(agentWithPriorWork);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "EXECUTE",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockRuntime.executeStage.mockResolvedValue(mockStageResult);
+
+    await executor.execute("agent-1");
+
+    expect(buildStageSystemPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        priorStageOutputs: {
+          "account-selection": "Selected: Acme, Globex",
+        },
+      }),
+    );
   });
 });

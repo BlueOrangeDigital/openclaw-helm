@@ -2,6 +2,12 @@ import type { PrismaClient } from "@prisma/client";
 import type { WorkflowEngine } from "./workflow-engine";
 import type { CostTrackingService } from "./cost-tracking";
 import type { AgentLifecycleService } from "./agent-lifecycle";
+import type { ClaudeRuntime } from "@/server/agents/claude-runtime";
+import { buildStageSystemPrompt } from "@/server/agents/stage-prompt-builder";
+
+// Approximate cost per token for claude-sonnet-4 (input: $3/MTok, output: $15/MTok)
+const INPUT_COST_PER_TOKEN = 3 / 1_000_000;
+const OUTPUT_COST_PER_TOKEN = 15 / 1_000_000;
 
 export class AgentExecutor {
   constructor(
@@ -9,13 +15,17 @@ export class AgentExecutor {
     private readonly workflowEngine: WorkflowEngine,
     private readonly costTracking: CostTrackingService,
     private readonly lifecycle: AgentLifecycleService,
+    private readonly runtime: ClaudeRuntime,
   ) {}
 
   async execute(agentId: string): Promise<void> {
-    // 1. Load agent
+    // 1. Load agent with persona and workflow
     const agent = await this.prisma.agentInstance.findUniqueOrThrow({
       where: { id: agentId },
-      include: { workflowTemplate: true },
+      include: {
+        workflowTemplate: true,
+        persona: true,
+      },
     });
 
     // 2. Skip if not RUNNING
@@ -27,27 +37,124 @@ export class AgentExecutor {
     // 4. Skip if needs approval
     if (evaluation.action === "NEEDS_APPROVAL") return;
 
-    // 5. Execute stage (placeholder for Claude SDK - Task 19)
-    // Future: const result = await claudeSDK.runStage(evaluation.stage, agent);
+    const stage = evaluation.stage;
 
-    // 6. Update activity timestamp
-    await this.prisma.agentInstance.update({
-      where: { id: agentId },
-      data: { lastActivityAt: new Date() },
-    });
+    try {
+      // 5. Knowledge doc content retrieval is deferred — KnowledgeDocument has no
+      // content column yet (only contentHash and embeddingS3Key). Pass empty array
+      // until S3 content retrieval is implemented.
+      const knowledgeDocs: { title: string; content: string }[] = [];
 
-    // 7. Audit log
-    await this.prisma.auditLog.create({
-      data: {
-        actorType: "SYSTEM",
-        actorId: "system",
-        action: "STAGE_EXECUTED",
-        resourceType: "AgentInstance",
-        resourceId: agentId,
-        details: { stage: evaluation.stage.name },
-        outcome: "SUCCESS",
-        agentInstanceId: agentId,
-      },
-    });
+      // 6. Extract prior stage outputs from stageContext
+      const stageContext = (agent.stageContext ?? {}) as Record<
+        string,
+        { output?: string; completedAt?: string }
+      >;
+      const priorStageOutputs: Record<string, string> = {};
+      for (const [stageName, ctx] of Object.entries(stageContext)) {
+        if (ctx.output) {
+          priorStageOutputs[stageName] = ctx.output;
+        }
+      }
+
+      // 7. Build system prompt
+      const systemPrompt = buildStageSystemPrompt({
+        personaName: agent.persona.name,
+        personalityConfig:
+          agent.persona.personalityConfig as Record<string, unknown>,
+        stageName: stage.name,
+        stageDescription: stage.description,
+        promptTemplate: stage.promptTemplate,
+        tools: stage.tools,
+        successCriteria: stage.successCriteria,
+        knowledgeDocs,
+        priorStageOutputs,
+      });
+
+      // 8. Build user prompt
+      const userPrompt = `Execute the "${stage.name}" stage now. Use the available tools to accomplish the objectives described in your instructions.`;
+
+      // 9. Execute via ClaudeRuntime
+      const result = await this.runtime.executeStage(
+        systemPrompt,
+        userPrompt,
+        stage.tools,
+        10,
+        agent.persona.ownerUserId,
+      );
+
+      // 10. Record cost
+      const cost =
+        result.tokensUsed.input * INPUT_COST_PER_TOKEN +
+        result.tokensUsed.output * OUTPUT_COST_PER_TOKEN;
+
+      await this.costTracking.recordUsage(agentId, cost, {
+        userId: agent.persona.ownerUserId,
+        workflowTemplateId: agent.workflowTemplate.id,
+        stageName: stage.name,
+        inputTokens: result.tokensUsed.input,
+        outputTokens: result.tokensUsed.output,
+      });
+
+      // 11. Store output in stageContext
+      const updatedContext = {
+        ...stageContext,
+        [stage.name]: {
+          output: result.output,
+          toolCalls: result.toolCalls,
+          tokensUsed: result.tokensUsed,
+          completedAt: new Date().toISOString(),
+        },
+      };
+
+      await this.prisma.agentInstance.update({
+        where: { id: agentId },
+        data: {
+          stageContext: JSON.parse(JSON.stringify(updatedContext)),
+          lastActivityAt: new Date(),
+        },
+      });
+
+      // 12. Audit log
+      await this.prisma.auditLog.create({
+        data: {
+          actorType: "SYSTEM",
+          actorId: "system",
+          action: "STAGE_EXECUTED",
+          resourceType: "AgentInstance",
+          resourceId: agentId,
+          details: {
+            stage: stage.name,
+            tokensUsed: result.tokensUsed,
+            toolCallCount: result.toolCalls.length,
+            outputLength: result.output.length,
+          },
+          outcome: "SUCCESS",
+          agentInstanceId: agentId,
+        },
+      });
+
+      // 13. Advance to next stage
+      await this.workflowEngine.advanceStage(agentId, "complete");
+    } catch (error) {
+      // Transition to FAILED — crash-recovery handles retries
+      await this.lifecycle.transition(agentId, "FAILED" as never, "system");
+
+      await this.prisma.auditLog.create({
+        data: {
+          actorType: "SYSTEM",
+          actorId: "system",
+          action: "STAGE_EXECUTION_FAILED",
+          resourceType: "AgentInstance",
+          resourceId: agentId,
+          details: {
+            stage: stage.name,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          outcome: "FAILURE",
+          agentInstanceId: agentId,
+        },
+      });
+    }
   }
 }
