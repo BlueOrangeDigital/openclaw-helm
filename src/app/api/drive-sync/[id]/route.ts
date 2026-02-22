@@ -47,7 +47,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         action: "DRIVE_SYNC_CONFIG_UPDATED",
         resourceType: "DriveSyncConfig",
         resourceId: id,
-        details: parsed.data as Record<string, unknown>,
+        details: parsed.data as Record<string, string | number | boolean>,
         outcome: "SUCCESS",
       },
     });

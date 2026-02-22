@@ -32,6 +32,22 @@ const makeDriveFile = (
   ...overrides,
 });
 
+const makeAccount = (overrides: Record<string, unknown> = {}) => ({
+  id: "acc_1",
+  provider: "google",
+  type: "oauth",
+  userId: "user_1",
+  providerAccountId: "google_123",
+  refresh_token: "refresh_123",
+  access_token: "valid_token",
+  expires_at: Math.floor(Date.now() / 1000) + 3600,
+  token_type: "Bearer",
+  scope: "openid email",
+  id_token: null,
+  session_state: null,
+  ...overrides,
+});
+
 const mockPrisma = {
   driveSyncConfig: {
     findUniqueOrThrow: vi.fn(),
@@ -113,13 +129,9 @@ describe("DriveSyncService", () => {
 
   describe("getAccessToken", () => {
     it("returns existing valid token", async () => {
-      const futureExpiry = Math.floor(Date.now() / 1000) + 3600;
-      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue({
-        id: "acc_1",
-        access_token: "valid_token",
-        refresh_token: "refresh_123",
-        expires_at: futureExpiry,
-      });
+      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue(
+        makeAccount(),
+      );
 
       const token = await service.getAccessToken("user_1");
       expect(token).toBe("valid_token");
@@ -127,13 +139,9 @@ describe("DriveSyncService", () => {
     });
 
     it("refreshes expired token", async () => {
-      const pastExpiry = Math.floor(Date.now() / 1000) - 100;
-      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue({
-        id: "acc_1",
-        access_token: "old_token",
-        refresh_token: "refresh_123",
-        expires_at: pastExpiry,
-      });
+      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue(
+        makeAccount({ access_token: "old_token", expires_at: Math.floor(Date.now() / 1000) - 100 }),
+      );
       vi.mocked(mockOAuthClient.refreshAccessToken).mockResolvedValue({
         accessToken: "new_token",
         expiresAt: Math.floor(Date.now() / 1000) + 3600,
@@ -152,12 +160,9 @@ describe("DriveSyncService", () => {
     });
 
     it("refreshes when expires_at is null", async () => {
-      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue({
-        id: "acc_1",
-        access_token: "token",
-        refresh_token: "refresh_123",
-        expires_at: null,
-      });
+      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue(
+        makeAccount({ access_token: "token", expires_at: null }),
+      );
       vi.mocked(mockOAuthClient.refreshAccessToken).mockResolvedValue({
         accessToken: "new_token",
         expiresAt: Math.floor(Date.now() / 1000) + 3600,
@@ -176,12 +181,9 @@ describe("DriveSyncService", () => {
     });
 
     it("throws when no refresh_token available", async () => {
-      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue({
-        id: "acc_1",
-        access_token: null,
-        refresh_token: null,
-        expires_at: null,
-      });
+      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue(
+        makeAccount({ access_token: null, refresh_token: null, expires_at: null }),
+      );
 
       await expect(service.getAccessToken("user_1")).rejects.toThrow(
         "No Google OAuth token found",
@@ -214,13 +216,9 @@ describe("DriveSyncService", () => {
       vi.mocked(mockPrisma.driveSyncConfig.findUniqueOrThrow).mockResolvedValue(
         configWithPersona,
       );
-      const futureExpiry = Math.floor(Date.now() / 1000) + 3600;
-      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue({
-        id: "acc_1",
-        access_token: "valid_token",
-        refresh_token: "r",
-        expires_at: futureExpiry,
-      });
+      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue(
+        makeAccount(),
+      );
     });
 
     it("creates new KnowledgeDocument for new text file", async () => {
@@ -522,13 +520,9 @@ describe("DriveSyncService", () => {
 
       // For the due config's sync
       vi.mocked(mockPrisma.driveSyncConfig.findUniqueOrThrow).mockResolvedValue(dueConfig);
-      const futureExpiry = Math.floor(Date.now() / 1000) + 3600;
-      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue({
-        id: "acc_1",
-        access_token: "token",
-        refresh_token: "r",
-        expires_at: futureExpiry,
-      });
+      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue(
+        makeAccount({ access_token: "token", refresh_token: "r" }),
+      );
       vi.mocked(mockDriveClient.listFiles).mockResolvedValue([]);
 
       const results = await service.syncAllDue();
@@ -545,13 +539,9 @@ describe("DriveSyncService", () => {
       };
       vi.mocked(mockPrisma.driveSyncConfig.findMany).mockResolvedValue([neverSynced]);
       vi.mocked(mockPrisma.driveSyncConfig.findUniqueOrThrow).mockResolvedValue(neverSynced);
-      const futureExpiry = Math.floor(Date.now() / 1000) + 3600;
-      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue({
-        id: "acc_1",
-        access_token: "token",
-        refresh_token: "r",
-        expires_at: futureExpiry,
-      });
+      vi.mocked(mockPrisma.account.findFirst).mockResolvedValue(
+        makeAccount({ access_token: "token", refresh_token: "r" }),
+      );
       vi.mocked(mockDriveClient.listFiles).mockResolvedValue([]);
 
       const results = await service.syncAllDue();
