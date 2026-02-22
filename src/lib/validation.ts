@@ -195,3 +195,20 @@ export const UpdateAgentThresholdsSchema = z.object({
   costPauseThreshold: z.number().min(1).max(200).optional(),
 });
 export type UpdateAgentThresholdsInput = z.infer<typeof UpdateAgentThresholdsSchema>;
+
+// --- Drive Sync Schemas ---
+
+export const CreateSyncConfigSchema = z.object({
+  personaId: z.string().min(1),
+  driveFolderId: z.string().min(1),
+  driveFolderName: z.string().optional(),
+  syncIntervalMin: z.number().int().min(60).max(10080).default(360),
+});
+export type CreateSyncConfigInput = z.infer<typeof CreateSyncConfigSchema>;
+
+export const UpdateSyncConfigSchema = z.object({
+  enabled: z.boolean().optional(),
+  syncIntervalMin: z.number().int().min(60).max(10080).optional(),
+  driveFolderName: z.string().optional(),
+});
+export type UpdateSyncConfigInput = z.infer<typeof UpdateSyncConfigSchema>;
