@@ -49,6 +49,43 @@ vi.mock("@/server/services/campaign-summary", () => ({
   },
 }));
 
+vi.mock("@/server/services/workflow-engine", () => ({
+  WorkflowEngine: class MockWorkflowEngine {
+    evaluateStage = vi.fn().mockRejectedValue(new Error("no workflow"));
+  },
+}));
+
+vi.mock("@/server/services/agent-lifecycle", () => ({
+  AgentLifecycleService: class MockAgentLifecycleService {},
+}));
+
+vi.mock("@/server/services/approval", () => ({
+  ApprovalService: class MockApprovalService {},
+}));
+
+vi.mock("@/server/services/cost-tracking", () => ({
+  CostTrackingService: class MockCostTrackingService {
+    recordUsage = vi.fn().mockResolvedValue(undefined);
+  },
+}));
+
+vi.mock("@/server/services/agent-executor", () => ({
+  AgentExecutor: class MockAgentExecutor {
+    execute = vi.fn();
+  },
+}));
+
+vi.mock("@/server/agents/claude-runtime", () => ({
+  ClaudeRuntime: class MockClaudeRuntime {},
+}));
+
+vi.mock("@/server/agents/tool-provider", () => ({
+  ToolProvider: class MockToolProvider {
+    getToolsForStage = vi.fn().mockReturnValue([]);
+    handleToolCall = vi.fn();
+  },
+}));
+
 import { POST, GET } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
@@ -58,11 +95,12 @@ describe("POST /api/agents/[id]/chat", () => {
   const mockAgent = {
     id: "agent-1",
     persona: {
+      id: "persona-1",
       name: "Sales Agent",
       ownerUserId: "user-1",
       personalityConfig: { description: "Friendly" },
     },
-    workflowTemplate: { name: "ABM Campaign" },
+    workflowTemplate: { id: "wt-1", name: "ABM Campaign" },
     currentStage: "campaign_strategy",
     costSpent: 0,
     costBudget: 10,
@@ -131,7 +169,13 @@ describe("POST /api/agents/[id]/chat", () => {
       headers: { "Content-Type": "application/json" },
     });
 
-    await POST(req, { params: Promise.resolve({ id: "agent-1" }) });
+    const res = await POST(req, { params: Promise.resolve({ id: "agent-1" }) });
+    // Consume the stream to let the ChatService complete
+    const reader = res.body!.getReader();
+    while (true) {
+      const { done } = await reader.read();
+      if (done) break;
+    }
     expect(prisma.chatConversation.create).toHaveBeenCalled();
   });
 
