@@ -11,6 +11,10 @@
 **Design Doc:** `docs/plans/2026-02-22-slack-persona-apps-design.md`
 **GitHub Issue:** #8
 
+**Scope note:** This plan covers backend API implementation only. Frontend UI (persona "Connect to Slack" button, admin workspace config page, OAuth redirect flow) is a separate follow-on ticket. DoD items are verifiable via API calls and Slack interaction.
+
+**Assumes:** Next.js 15 with `after()` API available. No `after()` fallback is implemented — if deploying to older Next.js, a queue-based fallback would be needed as a separate task.
+
 ---
 
 ## Task 1: Prisma Schema — New Models + ChatConversation Migration
@@ -144,6 +148,16 @@ model ChatConversation {
 }
 ```
 
+**Step 5b: Make CostEvent.agentInstanceId nullable**
+
+The existing `CostEvent` requires `agentInstanceId`, but general persona chat (no campaign) has no `AgentInstance`. Change in CostEvent model:
+
+```prisma
+agentInstanceId    String?  @map("agent_instance_id")
+// ...
+agentInstance AgentInstance? @relation(fields: [agentInstanceId], references: [id])
+```
+
 **Step 6: Add inverse relations to existing models**
 
 On `User` model, add:
@@ -189,19 +203,18 @@ git commit -m "feat(schema): add Slack persona app models and ChatConversation m
 
 **Files:**
 - Modify: `src/lib/validation.ts`
-- Create: `src/lib/__tests__/slack-validation.test.ts`
+- Create: `src/lib/validation-slack.test.ts`
 
 **DoD:** Zod schemas for all new Slack API payloads, 100% test coverage.
 
 **Step 1: Write failing tests**
 
-Create `src/lib/__tests__/slack-validation.test.ts`:
+Create `src/lib/validation-slack.test.ts`:
 
 ```typescript
 import { describe, it, expect } from "vitest";
 import {
   SlackWorkspaceConfigSchema,
-  SlackAppCreateSchema,
   SlackOAuthCallbackSchema,
   SlackEventPayloadSchema,
 } from "../validation";
@@ -286,7 +299,7 @@ describe("SlackEventPayloadSchema", () => {
 **Step 2: Run tests to verify they fail**
 
 ```bash
-pnpm vitest run src/lib/__tests__/slack-validation.test.ts
+pnpm vitest run src/lib/validation-slack.test.ts
 ```
 Expected: FAIL — schemas don't exist yet.
 
@@ -338,13 +351,13 @@ export type SlackEventPayload = z.infer<typeof SlackEventPayloadSchema>;
 **Step 4: Run tests to verify they pass**
 
 ```bash
-pnpm vitest run src/lib/__tests__/slack-validation.test.ts
+pnpm vitest run src/lib/validation-slack.test.ts
 ```
 
 **Step 5: Commit**
 
 ```bash
-git add src/lib/validation.ts src/lib/__tests__/slack-validation.test.ts
+git add src/lib/validation.ts src/lib/validation-slack.test.ts
 git commit -m "feat: add Zod schemas for Slack persona app payloads"
 ```
 
@@ -354,7 +367,7 @@ git commit -m "feat: add Zod schemas for Slack persona app payloads"
 
 **Files:**
 - Create: `src/app/api/workspace/slack-config/route.ts`
-- Create: `src/app/api/workspace/slack-config/__tests__/route.test.ts`
+- Create: `src/app/api/workspace/slack-config/route.test.ts`
 
 **DoD:** ADMIN-only endpoint to store workspace config tokens, encrypted via CredentialStore pattern. 100% coverage.
 
@@ -391,7 +404,7 @@ git commit -m "feat: add ADMIN-only Slack workspace config endpoint"
 
 **Files:**
 - Create: `src/server/services/slack-manifest.ts`
-- Create: `src/server/services/__tests__/slack-manifest.test.ts`
+- Create: `src/server/services/slack-manifest.test.ts`
 
 **DoD:** Service can create, update, and delete Slack apps via Manifest API with token auto-rotation. 100% coverage.
 
@@ -448,9 +461,9 @@ git commit -m "feat: add SlackManifestService for app lifecycle management"
 
 **Files:**
 - Create: `src/app/api/personas/[id]/slack-app/route.ts`
-- Create: `src/app/api/personas/[id]/slack-app/__tests__/route.test.ts`
+- Create: `src/app/api/personas/[id]/slack-app/route.test.ts`
 - Create: `src/app/api/integrations/slack/oauth/callback/route.ts`
-- Create: `src/app/api/integrations/slack/oauth/callback/__tests__/route.test.ts`
+- Create: `src/app/api/integrations/slack/oauth/callback/route.test.ts`
 
 **DoD:** User can create a Slack app for a persona and complete OAuth install. Channel auto-created. 100% coverage.
 
@@ -515,7 +528,7 @@ git commit -m "feat: add persona Slack app creation and OAuth callback routes"
 
 **Files:**
 - Create: `src/server/services/chat-service.ts`
-- Create: `src/server/services/__tests__/chat-service.test.ts`
+- Create: `src/server/services/chat-service.test.ts`
 - Modify: `src/app/api/agents/[id]/chat/route.ts` (slim down to use ChatService)
 
 **DoD:** Agentic loop extracted into `ChatService` with callback API. Existing chat route works identically. 100% coverage on ChatService.
@@ -565,6 +578,7 @@ export interface ChatCallbacks {
   onTextChunk: (text: string) => void;
   onToolCall: (name: string, input: Record<string, unknown>) => void;
   onToolResult: (name: string, result: unknown) => void;
+  onToolError: (name: string, error: string) => void;
   onDone: (result: { conversationId: string; tokensUsed: { input: number; output: number } }) => void;
 }
 
@@ -646,9 +660,9 @@ git commit -m "refactor: extract ChatService from chat route with callback API"
 
 **Files:**
 - Create: `src/app/api/webhooks/slack/events/route.ts`
-- Create: `src/app/api/webhooks/slack/events/__tests__/route.test.ts`
+- Create: `src/app/api/webhooks/slack/events/route.test.ts`
 - Create: `src/server/services/slack-event-handler.ts`
-- Create: `src/server/services/__tests__/slack-event-handler.test.ts`
+- Create: `src/server/services/slack-event-handler.test.ts`
 
 **DoD:** Events API endpoint handles url_verification, verifies signatures per-app, routes messages to ChatService, streams responses back to Slack. 100% coverage.
 
@@ -794,7 +808,7 @@ After storing `slackThreadTs` on AgentInstance, also create `SlackThreadMapping`
 const slackApp = await this.prisma.slackApp.findUnique({
   where: { personaId: agent.personaId },
 });
-if (slackApp && agent.slackThreadTs) {
+if (slackApp && slackApp.channelId && agent.slackThreadTs) {
   // Find or create a ChatConversation for this campaign thread
   const conversation = await this.prisma.chatConversation.create({
     data: {
@@ -808,7 +822,7 @@ if (slackApp && agent.slackThreadTs) {
     data: {
       slackAppId: slackApp.id,
       threadTs: agent.slackThreadTs,
-      channelId: slackApp.channelId!,
+      channelId: slackApp.channelId,
       conversationId: conversation.id,
       agentInstanceId: agent.id,
     },
@@ -824,9 +838,9 @@ Add `SlackApp.botToken` as highest priority source in `initSlack()`:
 private async initSlack(agent: AgentWithPersona): Promise<void> {
   // Priority 1: SlackApp bot token
   const slackApp = await this.prisma.slackApp.findUnique({
-    where: { personaId: agent.personaId, status: "ACTIVE" },
+    where: { personaId: agent.personaId },
   });
-  if (slackApp?.botToken) {
+  if (slackApp?.status === "ACTIVE" && slackApp.botToken) {
     const decrypted = this.credentialStore.decrypt(slackApp.botToken);
     this.slack.getClient(decrypted);
     return;
