@@ -91,26 +91,30 @@ describe("AgentExecutor", () => {
     mockPrisma.userProfile.findUnique.mockResolvedValue(null);
   });
 
-  it("skips when agent is not RUNNING", async () => {
+  it("throws when agent is not RUNNING", async () => {
     mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue({
       ...mockAgent,
       state: "PAUSED",
     });
 
-    await executor.execute("agent-1");
+    await expect(executor.execute("agent-1")).rejects.toThrow(
+      "Agent is not in RUNNING state",
+    );
 
     expect(mockWorkflowEngine.evaluateStage).not.toHaveBeenCalled();
     expect(mockRuntime.executeStage).not.toHaveBeenCalled();
   });
 
-  it("skips when evaluateStage returns NEEDS_APPROVAL", async () => {
+  it("throws when evaluateStage returns NEEDS_APPROVAL", async () => {
     mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
     mockWorkflowEngine.evaluateStage.mockResolvedValue({
       action: "NEEDS_APPROVAL",
       stage: mockAgent.workflowTemplate.stageDefinitions[0],
     });
 
-    await executor.execute("agent-1");
+    await expect(executor.execute("agent-1")).rejects.toThrow(
+      "Stage requires approval before execution",
+    );
 
     expect(mockRuntime.executeStage).not.toHaveBeenCalled();
   });
@@ -212,7 +216,7 @@ describe("AgentExecutor", () => {
     });
   });
 
-  it("transitions to FAILED on execution error", async () => {
+  it("transitions to FAILED on execution error and re-throws", async () => {
     mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
     mockWorkflowEngine.evaluateStage.mockResolvedValue({
       action: "EXECUTE",
@@ -220,7 +224,7 @@ describe("AgentExecutor", () => {
     });
     mockRuntime.executeStage.mockRejectedValue(new Error("API rate limited"));
 
-    await executor.execute("agent-1");
+    await expect(executor.execute("agent-1")).rejects.toThrow("API rate limited");
 
     expect(mockLifecycle.transition).toHaveBeenCalledWith(
       "agent-1",

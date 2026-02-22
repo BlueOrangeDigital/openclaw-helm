@@ -2,20 +2,18 @@ import { BaseAdapter, ToolDefinition } from "../base-adapter";
 
 export class AsanaAdapter extends BaseAdapter {
   readonly name = "asana";
-  private credentials: Record<string, string> = {};
 
-  private get headers() {
+  private getHeaders(credentials: Record<string, string>) {
     return {
-      Authorization: `Bearer ${this.credentials.accessToken}`,
+      Authorization: `Bearer ${credentials.accessToken}`,
       "Content-Type": "application/json",
     };
   }
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
     try {
-      this.credentials = credentials;
       const response = await fetch("https://app.asana.com/api/1.0/users/me", {
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
       });
       return response.ok;
     } catch {
@@ -24,22 +22,24 @@ export class AsanaAdapter extends BaseAdapter {
   }
 
   async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
-    if (credentials) this.credentials = credentials;
+    const creds = credentials ?? {};
     switch (method) {
       case "createTask":
         return this.createTask(
           params.projectId as string,
           params.data as Record<string, unknown>,
+          creds,
         );
       case "updateTask":
         return this.updateTask(
           params.taskId as string,
           params.data as Record<string, unknown>,
+          creds,
         );
       case "addComment":
-        return this.addComment(params.taskId as string, params.text as string);
+        return this.addComment(params.taskId as string, params.text as string, creds);
       case "getProject":
-        return this.getProject(params.projectId as string);
+        return this.getProject(params.projectId as string, creds);
       default:
         throw new Error(`Unknown method: ${method}`);
     }
@@ -100,10 +100,11 @@ export class AsanaAdapter extends BaseAdapter {
   private async createTask(
     projectId: string,
     data: Record<string, unknown>,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const response = await fetch("https://app.asana.com/api/1.0/tasks", {
       method: "POST",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({
         data: {
           ...data,
@@ -118,22 +119,23 @@ export class AsanaAdapter extends BaseAdapter {
   private async updateTask(
     taskId: string,
     data: Record<string, unknown>,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const response = await fetch(`https://app.asana.com/api/1.0/tasks/${taskId}`, {
       method: "PUT",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ data }),
     });
     if (!response.ok) throw new Error(`Asana API error: ${response.status}`);
     return response.json();
   }
 
-  private async addComment(taskId: string, text: string): Promise<unknown> {
+  private async addComment(taskId: string, text: string, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch(
       `https://app.asana.com/api/1.0/tasks/${taskId}/stories`,
       {
         method: "POST",
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
         body: JSON.stringify({ data: { text } }),
       },
     );
@@ -141,10 +143,10 @@ export class AsanaAdapter extends BaseAdapter {
     return response.json();
   }
 
-  private async getProject(projectId: string): Promise<unknown> {
+  private async getProject(projectId: string, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch(
       `https://app.asana.com/api/1.0/projects/${projectId}`,
-      { headers: this.headers },
+      { headers: this.getHeaders(credentials) },
     );
     if (!response.ok) throw new Error(`Asana API error: ${response.status}`);
     return response.json();

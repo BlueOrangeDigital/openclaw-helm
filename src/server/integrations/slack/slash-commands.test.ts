@@ -43,6 +43,7 @@ const mockAgent: AgentInstance = {
   costWarningNotifiedAt: null,
   pollingIntervalMin: 30,
   lastActivityAt: new Date("2026-02-21T10:00:00Z"),
+  slackThreadTs: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };

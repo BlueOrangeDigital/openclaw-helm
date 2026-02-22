@@ -3,24 +3,12 @@ import { BaseAdapter, ToolDefinition } from "../base-adapter";
 
 export class SlackAdapter extends BaseAdapter {
   readonly name = "slack";
-  private client: WebClient | null = null;
-
-  private getClient(token?: string): WebClient {
-    if (token) {
-      this.client = new WebClient(token);
-    }
-    if (!this.client) {
-      throw new Error("Slack client not initialized. Call healthCheck first or provide a token.");
-    }
-    return this.client;
-  }
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
     try {
       const client = new WebClient(credentials.botToken);
       const result = await client.auth.test();
       if (result.ok) {
-        this.client = client;
         return true;
       }
       return false;
@@ -30,16 +18,22 @@ export class SlackAdapter extends BaseAdapter {
   }
 
   async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
-    if (credentials?.botToken) this.getClient(credentials.botToken);
+    const token = credentials?.botToken;
+    if (!token) {
+      throw new Error("Slack client not initialized. Provide credentials with botToken.");
+    }
+    const client = new WebClient(token);
     switch (method) {
       case "postMessage":
         return this.postMessage(
+          client,
           params.channel as string,
           params.text as string,
           params.blocks as Record<string, unknown>[] | undefined,
         );
       case "postThread":
         return this.postThread(
+          client,
           params.channel as string,
           params.threadTs as string,
           params.text as string,
@@ -47,6 +41,7 @@ export class SlackAdapter extends BaseAdapter {
         );
       case "postInteractiveMessage":
         return this.postInteractiveMessage(
+          client,
           params.channel as string,
           params.text as string,
           params.actions as Record<string, unknown>[],
@@ -113,22 +108,22 @@ export class SlackAdapter extends BaseAdapter {
     ];
   }
 
-  async postMessage(
+  private async postMessage(
+    client: WebClient,
     channel: string,
     text: string,
     blocks?: Record<string, unknown>[],
   ): Promise<unknown> {
-    const client = this.getClient();
     return client.chat.postMessage({ channel, text, blocks: blocks as never });
   }
 
-  async postThread(
+  private async postThread(
+    client: WebClient,
     channel: string,
     threadTs: string,
     text: string,
     blocks?: Record<string, unknown>[],
   ): Promise<unknown> {
-    const client = this.getClient();
     return client.chat.postMessage({
       channel,
       text,
@@ -137,12 +132,12 @@ export class SlackAdapter extends BaseAdapter {
     });
   }
 
-  async postInteractiveMessage(
+  private async postInteractiveMessage(
+    client: WebClient,
     channel: string,
     text: string,
     actions: Record<string, unknown>[],
   ): Promise<unknown> {
-    const client = this.getClient();
     const blocks = [
       {
         type: "section",

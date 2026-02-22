@@ -28,7 +28,7 @@ const mockLifecycle = {
 } as unknown as AgentLifecycleService;
 
 const mockSlack = {
-  postMessage: vi.fn(),
+  callTool: vi.fn(),
 } as unknown as SlackAdapter;
 
 const makeAgent = (overrides: Partial<AgentInstance> = {}): AgentInstance => ({
@@ -46,6 +46,7 @@ const makeAgent = (overrides: Partial<AgentInstance> = {}): AgentInstance => ({
   costWarningNotifiedAt: null,
   pollingIntervalMin: 30,
   lastActivityAt: null,
+  slackThreadTs: null,
   createdAt: new Date(),
   updatedAt: new Date(),
   ...overrides,
@@ -118,7 +119,7 @@ describe("CostTrackingService", () => {
         persona: { name: "Scout", slackChannelId: "C123" },
       } as never);
       vi.mocked(mockLifecycle.transition).mockResolvedValue(exceeded);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.recordUsage("agent_1", 10, defaultMetadata);
 
@@ -219,13 +220,16 @@ describe("CostTrackingService", () => {
       vi.mocked(mockPrisma.agentInstance.findUniqueOrThrow).mockResolvedValue({
         persona: { name: "Scout", slackChannelId: "C123" },
       } as never);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.recordUsage("agent_1", 1.0, defaultMetadata);
 
-      expect(mockSlack.postMessage).toHaveBeenCalledWith(
-        "C123",
-        expect.stringContaining("Warning"),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123",
+          text: expect.stringContaining("Warning"),
+        }),
       );
     });
 
@@ -241,7 +245,7 @@ describe("CostTrackingService", () => {
 
       await service.recordUsage("agent_1", 1.0, defaultMetadata);
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
     });
   });
 
@@ -257,13 +261,16 @@ describe("CostTrackingService", () => {
         persona: { name: "Scout", slackChannelId: "C123" },
       } as never);
       vi.mocked(mockLifecycle.transition).mockResolvedValue(exceeded);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.recordUsage("agent_1", 10, defaultMetadata);
 
-      expect(mockSlack.postMessage).toHaveBeenCalledWith(
-        "C123",
-        expect.stringContaining("budget exceeded"),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123",
+          text: expect.stringContaining("budget exceeded"),
+        }),
       );
     });
 
@@ -301,7 +308,7 @@ describe("CostTrackingService", () => {
 
       await service.recordUsage("agent_1", 10, defaultMetadata);
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
     });
   });
 

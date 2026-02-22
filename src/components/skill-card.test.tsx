@@ -94,11 +94,11 @@ describe("SkillCard", () => {
     });
   });
 
-  it("applies correct color class for category badge", () => {
+  it("applies correct color style for category badge", () => {
     renderCard();
     const badge = screen.getByTestId("category-badge");
-    expect(badge.className).toContain("bg-purple-100");
-    expect(badge.className).toContain("text-purple-700");
+    expect(badge.style.background).toContain("rgba(147");
+    expect(badge.style.color).toBe("rgb(147, 51, 234)");
   });
 
   it("handles non-array tools gracefully", () => {

@@ -32,8 +32,8 @@ describe("ConversationSidebar", () => {
         onNew={vi.fn()}
       />,
     );
-    const active = screen.getByText("First chat").closest("button");
-    expect(active?.className).toContain("bg-blue-50");
+    const active = screen.getByText("First chat").closest("button") as HTMLElement;
+    expect(active?.style.background).toContain("rgba(255");
   });
 
   it("calls onSelect when conversation clicked", () => {

@@ -2,11 +2,10 @@ import { BaseAdapter, ToolDefinition } from "../base-adapter";
 
 export class ClaudeCodeAdapter extends BaseAdapter {
   readonly name = "claude-code";
-  private credentials: Record<string, string> = {};
 
-  private get headers() {
+  private getHeaders(credentials: Record<string, string>) {
     return {
-      "x-api-key": this.credentials.serviceApiKey,
+      "x-api-key": credentials.serviceApiKey,
       "anthropic-version": "2023-06-01",
       "Content-Type": "application/json",
     };
@@ -38,25 +37,27 @@ export class ClaudeCodeAdapter extends BaseAdapter {
     }
   }
 
-  private get baseUrl(): string {
-    return this.credentials.baseUrl || process.env.HELM_API_URL || "https://helm.blueorange.dev/api/claude-code";
+  private getBaseUrl(credentials: Record<string, string>): string {
+    return credentials.baseUrl || process.env.HELM_API_URL || "https://helm.blueorange.dev/api/claude-code";
   }
 
   async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
-    if (credentials) this.credentials = credentials;
+    const creds = credentials ?? {};
     switch (method) {
       case "generateAsset":
         return this.generateAsset(
           params.type as string,
           params.params as Record<string, unknown>,
+          creds,
         );
       case "deployLandingPage":
         return this.deployLandingPage(
           params.content as string,
           params.styling as Record<string, unknown>,
+          creds,
         );
       case "generateOnePager":
-        return this.generateOnePager(params.prompt as string);
+        return this.generateOnePager(params.prompt as string, creds);
       default:
         throw new Error(`Unknown method: ${method}`);
     }
@@ -114,10 +115,11 @@ export class ClaudeCodeAdapter extends BaseAdapter {
   private async generateAsset(
     type: string,
     params: Record<string, unknown>,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
-    const response = await fetch(`${this.baseUrl}/generate-asset`, {
+    const response = await fetch(`${this.getBaseUrl(credentials)}/generate-asset`, {
       method: "POST",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ type, params }),
     });
     if (!response.ok) throw new Error(`Claude Code API error: ${response.status}`);
@@ -127,20 +129,21 @@ export class ClaudeCodeAdapter extends BaseAdapter {
   private async deployLandingPage(
     content: string,
     styling: Record<string, unknown>,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
-    const response = await fetch(`${this.baseUrl}/deploy-landing-page`, {
+    const response = await fetch(`${this.getBaseUrl(credentials)}/deploy-landing-page`, {
       method: "POST",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ content, styling }),
     });
     if (!response.ok) throw new Error(`Claude Code API error: ${response.status}`);
     return response.json();
   }
 
-  private async generateOnePager(prompt: string): Promise<unknown> {
-    const response = await fetch(`${this.baseUrl}/generate-one-pager`, {
+  private async generateOnePager(prompt: string, credentials: Record<string, string>): Promise<unknown> {
+    const response = await fetch(`${this.getBaseUrl(credentials)}/generate-one-pager`, {
       method: "POST",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ prompt }),
     });
     if (!response.ok) throw new Error(`Claude Code API error: ${response.status}`);

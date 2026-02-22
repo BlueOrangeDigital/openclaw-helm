@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("@/lib/auth", () => ({
+  requireAuth: vi.fn().mockResolvedValue({ user: { id: "user_1", role: "OWNER" } }),
+}));
+
 vi.mock("@/server/services/event-emitter", () => {
   const subscribeMock = vi.fn(() => vi.fn());
   return {
@@ -10,12 +14,25 @@ vi.mock("@/server/services/event-emitter", () => {
 });
 
 import { GET } from "./route";
+import { requireAuth } from "@/lib/auth";
 import { eventEmitter } from "@/server/services/event-emitter";
 import type { AppEvent } from "@/server/services/event-emitter";
 
 describe("GET /api/events", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(requireAuth).mockResolvedValue({ user: { id: "user_1", role: "OWNER", name: "Test", email: "test@test.com" }, expires: "" });
+  });
+
+  it("returns 401 when not authenticated", async () => {
+    vi.mocked(requireAuth).mockRejectedValueOnce(new Error("Unauthorized"));
+
+    const request = new Request("http://localhost/api/events");
+    const response = await GET(request);
+
+    expect(response.status).toBe(401);
+    const body = await response.json();
+    expect(body).toEqual({ error: "Unauthorized" });
   });
 
   it("returns Response with correct headers", async () => {

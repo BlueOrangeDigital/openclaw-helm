@@ -7,11 +7,9 @@ export interface DateRange {
 
 export class GoogleAnalyticsAdapter extends BaseAdapter {
   readonly name = "google-analytics";
-  private credentials: Record<string, string> = {};
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
     try {
-      this.credentials = credentials;
       const response = await fetch(
         "https://analyticsdata.googleapis.com/v1beta/properties:runReport",
         {
@@ -30,12 +28,12 @@ export class GoogleAnalyticsAdapter extends BaseAdapter {
   }
 
   async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
-    if (credentials) this.credentials = credentials;
+    const creds = credentials ?? {};
     switch (method) {
       case "getPageMetrics":
-        return this.getPageMetrics(params.pageUrl as string, params.dateRange as DateRange);
+        return this.getPageMetrics(params.pageUrl as string, params.dateRange as DateRange, creds);
       case "getCampaignMetrics":
-        return this.getCampaignMetrics(params.campaignId as string);
+        return this.getCampaignMetrics(params.campaignId as string, creds);
       default:
         throw new Error(`Unknown method: ${method}`);
     }
@@ -77,13 +75,13 @@ export class GoogleAnalyticsAdapter extends BaseAdapter {
     ];
   }
 
-  private async getPageMetrics(pageUrl: string, dateRange: DateRange): Promise<unknown> {
+  private async getPageMetrics(pageUrl: string, dateRange: DateRange, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch(
       "https://analyticsdata.googleapis.com/v1beta/properties:runReport",
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${this.credentials.accessToken}`,
+          Authorization: `Bearer ${credentials.accessToken}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -107,13 +105,13 @@ export class GoogleAnalyticsAdapter extends BaseAdapter {
     return response.json();
   }
 
-  private async getCampaignMetrics(campaignId: string): Promise<unknown> {
+  private async getCampaignMetrics(campaignId: string, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch(
       "https://analyticsdata.googleapis.com/v1beta/properties:runReport",
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${this.credentials.accessToken}`,
+          Authorization: `Bearer ${credentials.accessToken}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({

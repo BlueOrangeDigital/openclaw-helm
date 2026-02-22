@@ -37,16 +37,13 @@ describe("ApolloAdapter", () => {
   });
 
   describe("callTool", () => {
-    beforeEach(async () => {
-      vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 200 }));
-      await adapter.healthCheck({ apiKey: "test-key" });
-    });
+    const creds = { apiKey: "test-key" };
 
     it("routes searchPeople correctly", async () => {
       vi.mocked(fetch).mockResolvedValue(
         new Response(JSON.stringify({ people: [{ name: "John" }] })),
       );
-      const result = await adapter.callTool("searchPeople", { query: "CEO" });
+      const result = await adapter.callTool("searchPeople", { query: "CEO" }, creds);
       expect(result).toEqual({ people: [{ name: "John" }] });
       expect(fetch).toHaveBeenLastCalledWith(
         "https://api.apollo.io/api/v1/mixed_people/api_search",
@@ -58,7 +55,7 @@ describe("ApolloAdapter", () => {
       vi.mocked(fetch).mockResolvedValue(
         new Response(JSON.stringify({ organization: { name: "Acme" } })),
       );
-      const result = await adapter.callTool("enrichCompany", { domain: "acme.com" });
+      const result = await adapter.callTool("enrichCompany", { domain: "acme.com" }, creds);
       expect(result).toEqual({ organization: { name: "Acme" } });
     });
 
@@ -68,7 +65,7 @@ describe("ApolloAdapter", () => {
       );
       const result = await adapter.callTool("createContact", {
         data: { first_name: "Jane" },
-      });
+      }, creds);
       expect(result).toEqual({ contact: { id: "123" } });
     });
 
@@ -79,7 +76,7 @@ describe("ApolloAdapter", () => {
       const result = await adapter.callTool("manageSequence", {
         action: "start",
         params: { sequenceId: "seq-1" },
-      });
+      }, creds);
       expect(result).toEqual({ success: true });
     });
 
@@ -92,7 +89,7 @@ describe("ApolloAdapter", () => {
     it("throws when API returns error status", async () => {
       vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 500 }));
       await expect(
-        adapter.callTool("searchPeople", { query: "test" }),
+        adapter.callTool("searchPeople", { query: "test" }, creds),
       ).rejects.toThrow("Apollo API error: 500");
     });
   });

@@ -296,10 +296,10 @@ export class CostTrackingService {
     });
 
     if (this.slack && channelId) {
-      await this.slack.postMessage(
-        channelId,
-        `Agent ${agentName} has been auto-paused: budget exceeded (${Number(agent.costSpent).toFixed(2)}/${Number(agent.costBudget).toFixed(2)}). Review and adjust the budget to resume.`,
-      );
+      await this.slack.callTool("postMessage", {
+        channel: channelId,
+        text: `Agent ${agentName} has been auto-paused: budget exceeded (${Number(agent.costSpent).toFixed(2)}/${Number(agent.costBudget).toFixed(2)}). Review and adjust the budget to resume.`,
+      });
     }
   }
 
@@ -330,10 +330,10 @@ export class CostTrackingService {
     });
 
     if (this.slack && channelId) {
-      await this.slack.postMessage(
-        channelId,
-        `Warning: Agent ${agentName} has used ${percentage.toFixed(0)}% of its $${Number(agent.costBudget).toFixed(2)} budget ($${Number(agent.costSpent).toFixed(2)} spent).`,
-      );
+      await this.slack.callTool("postMessage", {
+        channel: channelId,
+        text: `Warning: Agent ${agentName} has used ${percentage.toFixed(0)}% of its $${Number(agent.costBudget).toFixed(2)} budget ($${Number(agent.costSpent).toFixed(2)} spent).`,
+      });
     }
   }
 }

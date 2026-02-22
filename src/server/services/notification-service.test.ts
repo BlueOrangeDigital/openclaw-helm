@@ -5,8 +5,7 @@ import type { SlackAdapter } from "../integrations/slack/adapter";
 import type { CredentialStore } from "../integrations/credential-store";
 
 const mockSlack = {
-  postMessage: vi.fn(),
-  postThread: vi.fn(),
+  callTool: vi.fn(),
   healthCheck: vi.fn(),
 } as unknown as SlackAdapter;
 
@@ -86,8 +85,7 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendStageCompletion(
         "agent_1",
@@ -95,12 +93,16 @@ describe("NotificationService", () => {
         "Completed research phase with 5 findings",
       );
 
-      expect(mockSlack.postMessage).toHaveBeenCalledWith(
-        "C123456",
-        expect.stringContaining("research"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123456",
+          text: expect.stringContaining("research"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
     });
 
@@ -108,8 +110,7 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithThread as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postThread).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendStageCompletion(
         "agent_3",
@@ -117,15 +118,18 @@ describe("NotificationService", () => {
         "Completed research phase",
       );
 
-      expect(mockSlack.postThread).toHaveBeenCalledWith(
-        "C123456",
-        "1234567890.123456",
-        expect.stringContaining("research"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postThread",
+        expect.objectContaining({
+          channel: "C123456",
+          threadTs: "1234567890.123456",
+          text: expect.stringContaining("research"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
     });
 
     it("skips notification when persona has no slackChannelId", async () => {
@@ -135,16 +139,14 @@ describe("NotificationService", () => {
 
       await service.sendStageCompletion("agent_2", "research", "summary");
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
-      expect(mockSlack.postThread).not.toHaveBeenCalled();
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
     });
 
     it("catches errors and does not throw", async () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockRejectedValue(
+      vi.mocked(mockSlack.callTool).mockRejectedValue(
         new Error("Slack API error"),
       );
 
@@ -169,8 +171,7 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
       vi.mocked(mockPrisma.auditLog.findMany).mockResolvedValue([
         {
           id: "log_1",
@@ -208,12 +209,16 @@ describe("NotificationService", () => {
           }),
         }),
       );
-      expect(mockSlack.postMessage).toHaveBeenCalledWith(
-        "C123456",
-        expect.stringContaining("Daily Digest"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123456",
+          text: expect.stringContaining("Daily Digest"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
     });
 
@@ -221,39 +226,44 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithThread as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postThread).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
       vi.mocked(mockPrisma.auditLog.findMany).mockResolvedValue([]);
 
       await service.sendDailyDigest("agent_3");
 
-      expect(mockSlack.postThread).toHaveBeenCalledWith(
-        "C123456",
-        "1234567890.123456",
-        expect.stringContaining("Daily Digest"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postThread",
+        expect.objectContaining({
+          channel: "C123456",
+          threadTs: "1234567890.123456",
+          text: expect.stringContaining("Daily Digest"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
     });
 
     it("posts digest with no activity message when no logs found", async () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
       vi.mocked(mockPrisma.auditLog.findMany).mockResolvedValue([]);
 
       await service.sendDailyDigest("agent_1");
 
-      expect(mockSlack.postMessage).toHaveBeenCalledWith(
-        "C123456",
-        expect.stringContaining("Daily Digest"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123456",
+          text: expect.stringContaining("Daily Digest"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
     });
 
@@ -264,7 +274,7 @@ describe("NotificationService", () => {
 
       await service.sendDailyDigest("agent_2");
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
     });
 
     it("catches errors and does not throw", async () => {
@@ -283,17 +293,20 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendMetricAlert("agent_1", "cost_spent", 8.0, 8.5);
 
-      expect(mockSlack.postMessage).toHaveBeenCalledWith(
-        "C123456",
-        expect.stringContaining("cost_spent"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123456",
+          text: expect.stringContaining("cost_spent"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
     });
 
@@ -301,18 +314,21 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithThread as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postThread).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendMetricAlert("agent_3", "cost_spent", 8.0, 8.5);
 
-      expect(mockSlack.postThread).toHaveBeenCalledWith(
-        "C123456",
-        "1234567890.123456",
-        expect.stringContaining("cost_spent"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postThread",
+        expect.objectContaining({
+          channel: "C123456",
+          threadTs: "1234567890.123456",
+          text: expect.stringContaining("cost_spent"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
     });
 
@@ -320,13 +336,13 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendMetricAlert("agent_1", "error_rate", 0.05, 0.12);
 
-      const blocks = vi.mocked(mockSlack.postMessage).mock.calls[0][2];
-      const blockTexts = JSON.stringify(blocks);
+      // callTool args: [toolName, params, credentials]
+      const params = vi.mocked(mockSlack.callTool).mock.calls[0][1];
+      const blockTexts = JSON.stringify(params);
       expect(blockTexts).toContain("error_rate");
       expect(blockTexts).toContain("0.05");
       expect(blockTexts).toContain("0.12");
@@ -339,15 +355,14 @@ describe("NotificationService", () => {
 
       await service.sendMetricAlert("agent_2", "cost_spent", 8.0, 8.5);
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
     });
 
     it("catches errors and does not throw", async () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockRejectedValue(
+      vi.mocked(mockSlack.callTool).mockRejectedValue(
         new Error("Slack API error"),
       );
 
@@ -362,8 +377,7 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       const results = {
         stagesCompleted: 5,
@@ -373,12 +387,16 @@ describe("NotificationService", () => {
 
       await service.sendWorkflowCompletion("agent_1", results);
 
-      expect(mockSlack.postMessage).toHaveBeenCalledWith(
-        "C123456",
-        expect.stringContaining("Workflow"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123456",
+          text: expect.stringContaining("Workflow"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
     });
 
@@ -386,18 +404,21 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithThread as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postThread).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendWorkflowCompletion("agent_3", { outcome: "SUCCESS" });
 
-      expect(mockSlack.postThread).toHaveBeenCalledWith(
-        "C123456",
-        "1234567890.123456",
-        expect.stringContaining("Workflow"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postThread",
+        expect.objectContaining({
+          channel: "C123456",
+          threadTs: "1234567890.123456",
+          text: expect.stringContaining("Workflow"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
     });
 
@@ -405,8 +426,7 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       const results = {
         stagesCompleted: 3,
@@ -416,8 +436,9 @@ describe("NotificationService", () => {
 
       await service.sendWorkflowCompletion("agent_1", results);
 
-      const blocks = vi.mocked(mockSlack.postMessage).mock.calls[0][2];
-      const blockTexts = JSON.stringify(blocks);
+      // callTool args: [toolName, params, credentials]
+      const params = vi.mocked(mockSlack.callTool).mock.calls[0][1];
+      const blockTexts = JSON.stringify(params);
       expect(blockTexts).toContain("FAILED");
     });
 
@@ -428,7 +449,7 @@ describe("NotificationService", () => {
 
       await service.sendWorkflowCompletion("agent_2", { outcome: "SUCCESS" });
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
     });
 
     it("catches errors and does not throw", async () => {
@@ -447,20 +468,23 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({
+      vi.mocked(mockSlack.callTool).mockResolvedValue({
         ts: "1234567890.123456",
       });
       vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue({} as never);
 
       await service.initializeThread("agent_1");
 
-      expect(mockSlack.postMessage).toHaveBeenCalledWith(
-        "C123456",
-        expect.stringContaining("Campaign Started"),
-        expect.arrayContaining([
-          expect.objectContaining({ type: "section" }),
-        ]),
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123456",
+          text: expect.stringContaining("Campaign Started"),
+          blocks: expect.arrayContaining([
+            expect.objectContaining({ type: "section" }),
+          ]),
+        }),
+        expect.any(Object),
       );
       expect(mockPrisma.agentInstance.update).toHaveBeenCalledWith({
         where: { id: "agent_1" },
@@ -475,7 +499,7 @@ describe("NotificationService", () => {
 
       await service.initializeThread("agent_2");
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
       expect(mockPrisma.agentInstance.update).not.toHaveBeenCalled();
     });
 
@@ -486,7 +510,7 @@ describe("NotificationService", () => {
 
       await service.initializeThread("agent_3");
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
       expect(mockPrisma.agentInstance.update).not.toHaveBeenCalled();
     });
 
@@ -494,12 +518,11 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.initializeThread("agent_1");
 
-      expect(mockSlack.postMessage).toHaveBeenCalled();
+      expect(mockSlack.callTool).toHaveBeenCalled();
       expect(mockPrisma.agentInstance.update).not.toHaveBeenCalled();
     });
   });
@@ -509,8 +532,7 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendStageCompletion("agent_1", "research", "summary");
 
@@ -527,15 +549,16 @@ describe("NotificationService", () => {
       vi.mocked(mockCredentialStore.retrieve).mockRejectedValue(
         new Error("No credentials found"),
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendStageCompletion("agent_1", "research", "summary");
 
-      expect(mockSlack.healthCheck).toHaveBeenCalledWith({
-        botToken: "xoxb-test-token",
-      });
-      expect(mockSlack.postMessage).toHaveBeenCalled();
+      // Should have called callTool with legacy bot token as credentials
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.any(Object),
+        { botToken: "xoxb-test-token" },
+      );
     });
 
     it("works without credential store (optional param)", async () => {
@@ -546,8 +569,7 @@ describe("NotificationService", () => {
       vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
         agentWithPersona as never,
       );
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await serviceNoCredStore.sendStageCompletion(
         "agent_1",
@@ -556,10 +578,12 @@ describe("NotificationService", () => {
       );
 
       expect(mockCredentialStore.retrieve).not.toHaveBeenCalled();
-      expect(mockSlack.healthCheck).toHaveBeenCalledWith({
-        botToken: "xoxb-test-token",
-      });
-      expect(mockSlack.postMessage).toHaveBeenCalled();
+      // Should have called callTool with legacy bot token as credentials
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.any(Object),
+        { botToken: "xoxb-test-token" },
+      );
     });
   });
 
@@ -569,7 +593,7 @@ describe("NotificationService", () => {
 
       await service.sendStageCompletion("nonexistent", "research", "summary");
 
-      expect(mockSlack.postMessage).not.toHaveBeenCalled();
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
     });
   });
 
@@ -585,15 +609,16 @@ describe("NotificationService", () => {
         botToken: "encrypted-bot-token",
         channelId: "C_APP_CHANNEL",
       });
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendStageCompletion("agent_1", "research", "Done");
 
-      // Should have called healthCheck with decrypted SlackApp bot token
-      expect(mockSlack.healthCheck).toHaveBeenCalledWith({
-        botToken: "decrypted:encrypted-bot-token",
-      });
+      // Should have called callTool with decrypted SlackApp bot token as credentials
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.any(Object),
+        { botToken: "decrypted:encrypted-bot-token" },
+      );
       // Should NOT have tried credential store
       expect(mockCredentialStore.retrieve).not.toHaveBeenCalled();
     });
@@ -603,8 +628,7 @@ describe("NotificationService", () => {
         agentWithPersona as never,
       );
       vi.mocked((mockPrisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValue(null);
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendStageCompletion("agent_1", "research", "Done");
 
@@ -622,8 +646,7 @@ describe("NotificationService", () => {
         botToken: "encrypted-bot-token",
         channelId: null,
       });
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({});
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
 
       await service.sendStageCompletion("agent_1", "research", "Done");
 
@@ -643,8 +666,7 @@ describe("NotificationService", () => {
         botToken: "encrypted-bot-token",
         channelId: "C_APP_CHANNEL",
       });
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({
+      vi.mocked(mockSlack.callTool).mockResolvedValue({
         ts: "1234567890.000001",
       });
       vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue({} as never);
@@ -682,8 +704,7 @@ describe("NotificationService", () => {
         agentWithPersona as never,
       );
       vi.mocked((mockPrisma as unknown as { slackApp: { findUnique: ReturnType<typeof vi.fn> } }).slackApp.findUnique).mockResolvedValue(null);
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({
+      vi.mocked(mockSlack.callTool).mockResolvedValue({
         ts: "1234567890.000001",
       });
       vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue({} as never);
@@ -704,8 +725,7 @@ describe("NotificationService", () => {
         botToken: "encrypted-bot-token",
         channelId: null,
       });
-      vi.mocked(mockSlack.healthCheck).mockResolvedValue(true);
-      vi.mocked(mockSlack.postMessage).mockResolvedValue({
+      vi.mocked(mockSlack.callTool).mockResolvedValue({
         ts: "1234567890.000001",
       });
       vi.mocked(mockPrisma.agentInstance.update).mockResolvedValue({} as never);

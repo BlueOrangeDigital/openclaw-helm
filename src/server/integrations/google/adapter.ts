@@ -2,21 +2,19 @@ import { BaseAdapter, ToolDefinition } from "../base-adapter";
 
 export class GoogleWorkspaceAdapter extends BaseAdapter {
   readonly name = "google";
-  private credentials: Record<string, string> = {};
 
-  private get headers() {
+  private getHeaders(credentials: Record<string, string>) {
     return {
-      Authorization: `Bearer ${this.credentials.accessToken}`,
+      Authorization: `Bearer ${credentials.accessToken}`,
       "Content-Type": "application/json",
     };
   }
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
     try {
-      this.credentials = credentials;
       const response = await fetch(
         "https://www.googleapis.com/drive/v3/about?fields=user",
-        { headers: this.headers },
+        { headers: this.getHeaders(credentials) },
       );
       return response.ok;
     } catch {
@@ -25,32 +23,35 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
   }
 
   async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
-    if (credentials) this.credentials = credentials;
+    const creds = credentials ?? {};
     switch (method) {
       case "createDoc":
-        return this.createDoc(params.title as string, params.content as string);
+        return this.createDoc(params.title as string, params.content as string, creds);
       case "updateDoc":
-        return this.updateDoc(params.docId as string, params.content as string);
+        return this.updateDoc(params.docId as string, params.content as string, creds);
       case "shareDoc":
-        return this.shareDoc(params.docId as string, params.email as string);
+        return this.shareDoc(params.docId as string, params.email as string, creds);
       case "createSheet":
         return this.createSheet(
           params.title as string,
           params.data as unknown[][],
+          creds,
         );
       case "updateSheet":
         return this.updateSheet(
           params.sheetId as string,
           params.range as string,
           params.data as unknown[][],
+          creds,
         );
       case "uploadToDrive":
         return this.uploadToDrive(
           params.folderId as string,
           params.file as Record<string, unknown>,
+          creds,
         );
       case "listDriveFolder":
-        return this.listDriveFolder(params.folderId as string);
+        return this.listDriveFolder(params.folderId as string, creds);
       default:
         throw new Error(`Unknown method: ${method}`);
     }
@@ -145,10 +146,10 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
     ];
   }
 
-  private async createDoc(title: string, content: string): Promise<unknown> {
+  private async createDoc(title: string, content: string, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch("https://docs.googleapis.com/v1/documents", {
       method: "POST",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ title }),
     });
     if (!response.ok) throw new Error(`Google API error: ${response.status}`);
@@ -159,7 +160,7 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
       `https://docs.googleapis.com/v1/documents/${doc.documentId}:batchUpdate`,
       {
         method: "POST",
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
         body: JSON.stringify({
           requests: [
             {
@@ -176,12 +177,12 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
     return doc;
   }
 
-  private async updateDoc(docId: string, content: string): Promise<unknown> {
+  private async updateDoc(docId: string, content: string, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch(
       `https://docs.googleapis.com/v1/documents/${docId}:batchUpdate`,
       {
         method: "POST",
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
         body: JSON.stringify({
           requests: [
             {
@@ -198,12 +199,12 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
     return response.json();
   }
 
-  private async shareDoc(docId: string, email: string): Promise<unknown> {
+  private async shareDoc(docId: string, email: string, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch(
       `https://www.googleapis.com/drive/v3/files/${docId}/permissions`,
       {
         method: "POST",
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
         body: JSON.stringify({
           type: "user",
           role: "writer",
@@ -215,10 +216,10 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
     return response.json();
   }
 
-  private async createSheet(title: string, data: unknown[][]): Promise<unknown> {
+  private async createSheet(title: string, data: unknown[][], credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch("https://sheets.googleapis.com/v4/spreadsheets", {
       method: "POST",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({
         properties: { title },
         sheets: [
@@ -244,12 +245,13 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
     sheetId: string,
     range: string,
     data: unknown[][],
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const response = await fetch(
       `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueInputOption=USER_ENTERED`,
       {
         method: "PUT",
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
         body: JSON.stringify({ values: data }),
       },
     );
@@ -260,12 +262,13 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
   private async uploadToDrive(
     folderId: string,
     file: Record<string, unknown>,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const response = await fetch(
       "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
       {
         method: "POST",
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
         body: JSON.stringify({
           name: file.name,
           parents: [folderId],
@@ -278,10 +281,10 @@ export class GoogleWorkspaceAdapter extends BaseAdapter {
     return response.json();
   }
 
-  private async listDriveFolder(folderId: string): Promise<unknown> {
+  private async listDriveFolder(folderId: string, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch(
       `https://www.googleapis.com/drive/v3/files?q='${folderId}'+in+parents`,
-      { headers: this.headers },
+      { headers: this.getHeaders(credentials) },
     );
     if (!response.ok) throw new Error(`Google API error: ${response.status}`);
     return response.json();

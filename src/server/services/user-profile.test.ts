@@ -26,6 +26,7 @@ const mockProfile: UserProfile = {
   writingStyleSummary: null,
   sampleWriting: [],
   onboardingCompleted: false,
+  department: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };

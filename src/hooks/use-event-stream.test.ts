@@ -142,4 +142,47 @@ describe("useEventStream", () => {
 
     expect(instance.close).toHaveBeenCalled();
   });
+
+  it("caps events at 100 (MAX_EVENTS)", () => {
+    const { result } = renderHook(() => useEventStream());
+
+    act(() => {
+      const es = MockEventSource.instances[0];
+      for (let i = 0; i < 120; i++) {
+        es.onmessage?.(
+          new MessageEvent("message", {
+            data: JSON.stringify({
+              type: "test",
+              data: { index: i },
+              timestamp: `2026-01-01T00:00:${String(i).padStart(2, "0")}.000Z`,
+            }),
+          })
+        );
+      }
+    });
+
+    expect(result.current.events).toHaveLength(100);
+    // Most recent event should be first
+    expect(result.current.events[0].data).toEqual({ index: 119 });
+  });
+
+  it("cancels pending reconnect timer on unmount", () => {
+    const { unmount } = renderHook(() => useEventStream());
+
+    // Trigger an error to schedule a reconnect
+    act(() => {
+      MockEventSource.instances[0].onerror?.(new Event("error"));
+    });
+
+    // Unmount before the reconnect timer fires
+    unmount();
+
+    // Advance timers — reconnect should NOT create a new EventSource
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    // Only the original instance should exist (no reconnect after unmount)
+    expect(MockEventSource.instances).toHaveLength(1);
+  });
 });

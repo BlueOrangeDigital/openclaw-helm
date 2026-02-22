@@ -9,57 +9,23 @@ export default auth((req) => {
     return NextResponse.next();
   }
 
-  // Allow webhook endpoints (Slack, etc.)
+  // Allow webhook endpoints (Slack, etc.) — these verify signatures independently
   if (pathname.startsWith("/api/webhooks")) {
     return NextResponse.next();
   }
 
-  // Protect /dashboard/* routes — require authentication
+  // Protect /dashboard/* routes — redirect to sign in
   if (pathname.startsWith("/dashboard")) {
     if (!req.auth) {
       const signInUrl = new URL("/api/auth/signin", req.url);
       signInUrl.searchParams.set("callbackUrl", pathname);
       return NextResponse.redirect(signInUrl);
     }
+    return NextResponse.next();
   }
 
-  // Protect /api/integrations/* routes — require authentication
-  if (pathname.startsWith("/api/integrations")) {
-    if (!req.auth) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
-
-  // Protect /api/skills/* routes — require authentication
-  if (pathname.startsWith("/api/skills")) {
-    if (!req.auth) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
-
-  // Protect /api/workflows/* routes — require authentication
-  if (pathname.startsWith("/api/workflows")) {
-    if (!req.auth) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
-
-  // Protect /api/tools/* routes — require authentication
-  if (pathname.startsWith("/api/tools")) {
-    if (!req.auth) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
-
-  // Protect /api/costs/* routes — require authentication
-  if (pathname.startsWith("/api/costs")) {
-    if (!req.auth) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
-
-  // Protect /api/profile/* routes — require authentication
-  if (pathname.startsWith("/api/profile")) {
+  // Protect ALL /api/* routes — deny by default
+  if (pathname.startsWith("/api/")) {
     if (!req.auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
