@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { WritingStyleRequestSchema } from "@/lib/validation";
-import { WritingStyleService, InMemoryRateLimiter } from "@/server/services/writing-style";
+import { WritingStyleService } from "@/server/services/writing-style";
+import { InMemoryRateLimiter } from "@/server/lib/rate-limiter";
 import { UserProfileService } from "@/server/services/user-profile";
 import { AuditLogService } from "@/server/services/audit-log";
 
