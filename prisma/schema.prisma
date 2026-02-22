@@ -104,6 +104,7 @@ model Persona {
   defaultWorkflow    WorkflowTemplate?  @relation(fields: [defaultWorkflowId], references: [id])
   agentInstances     AgentInstance[]
   knowledgeDocuments KnowledgeDocument[]
+  driveSyncConfigs   DriveSyncConfig[]
 
   @@map("personas")
 }
@@ -241,7 +242,8 @@ model WorkflowSkill {
 
 enum KnowledgeSourceType {
   MANUAL
-  // DRIVE_SYNC and LEARNED deferred to Tier 2
+  DRIVE_SYNC
+  // LEARNED deferred to Tier 3
 }
 
 enum KnowledgeStatus {
@@ -260,13 +262,35 @@ model KnowledgeDocument {
   embeddingS3Key String?             @map("embedding_s3_key")
   status         KnowledgeStatus     @default(PENDING_REVIEW)
   approvedById   String?             @map("approved_by")
+  driveFileId    String?             @map("drive_file_id")
+  lastSyncedAt   DateTime?           @map("last_synced_at")
   createdAt      DateTime            @default(now()) @map("created_at")
   updatedAt      DateTime            @updatedAt @map("updated_at")
 
   persona    Persona @relation(fields: [personaId], references: [id])
   approvedBy User?   @relation("DocApprovedBy", fields: [approvedById], references: [id])
 
+  @@index([personaId, driveFileId])
   @@map("knowledge_documents")
+}
+
+model DriveSyncConfig {
+  id              String    @id @default(cuid())
+  personaId       String    @map("persona_id")
+  driveFolderId   String    @map("drive_folder_id")
+  driveFolderName String?   @map("drive_folder_name")
+  syncIntervalMin Int       @default(360) @map("sync_interval_min")
+  enabled         Boolean   @default(true)
+  lastSyncedAt    DateTime? @map("last_synced_at")
+  syncLockedAt    DateTime? @map("sync_locked_at")
+  lastError       String?   @map("last_error")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  persona Persona @relation(fields: [personaId], references: [id])
+
+  @@unique([personaId, driveFolderId])
+  @@map("drive_sync_configs")
 }
 
 enum ActorType {
