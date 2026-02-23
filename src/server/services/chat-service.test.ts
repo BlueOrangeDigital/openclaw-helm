@@ -459,7 +459,7 @@ describe("ChatService", () => {
       await service.processMessage(defaultInput(), callbacks);
 
       const assistantCall = (prisma.chatMessage.create as ReturnType<typeof vi.fn>).mock.calls.find(
-        (call: [{ data: { role: string } }]) => call[0].data.role === "assistant",
+        (call: unknown[]) => (call[0] as { data: { role: string } }).data.role === "assistant",
       );
       expect(assistantCall).toBeDefined();
       const toolCalls = assistantCall![0].data.toolCalls;

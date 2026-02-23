@@ -43,10 +43,7 @@ describe("GoogleAnalyticsAdapter", () => {
   });
 
   describe("callTool", () => {
-    beforeEach(async () => {
-      vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 200 }));
-      await adapter.healthCheck({ accessToken: "test-token" });
-    });
+    const creds = { accessToken: "test-token" };
 
     it("routes getPageMetrics correctly", async () => {
       const mockResponse = { rows: [{ dimensionValues: [{ value: "/landing" }] }] };
@@ -54,7 +51,7 @@ describe("GoogleAnalyticsAdapter", () => {
       const result = await adapter.callTool("getPageMetrics", {
         pageUrl: "/landing",
         dateRange: { startDate: "2026-01-01", endDate: "2026-01-31" },
-      });
+      }, creds);
       expect(result).toEqual(mockResponse);
       expect(fetch).toHaveBeenLastCalledWith(
         "https://analyticsdata.googleapis.com/v1beta/properties:runReport",
@@ -67,7 +64,7 @@ describe("GoogleAnalyticsAdapter", () => {
       vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(mockResponse)));
       const result = await adapter.callTool("getCampaignMetrics", {
         campaignId: "campaign-123",
-      });
+      }, creds);
       expect(result).toEqual(mockResponse);
     });
 
@@ -83,7 +80,7 @@ describe("GoogleAnalyticsAdapter", () => {
         adapter.callTool("getPageMetrics", {
           pageUrl: "/test",
           dateRange: { startDate: "2026-01-01", endDate: "2026-01-31" },
-        }),
+        }, creds),
       ).rejects.toThrow("Google Analytics API error: 500");
     });
   });

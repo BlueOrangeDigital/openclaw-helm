@@ -36,12 +36,7 @@ describe("AsanaAdapter", () => {
   });
 
   describe("callTool", () => {
-    beforeEach(async () => {
-      vi.mocked(fetch).mockResolvedValue(
-        new Response(JSON.stringify({ data: { gid: "123" } })),
-      );
-      await adapter.healthCheck({ accessToken: "test-token" });
-    });
+    const credentials = { accessToken: "test-token" };
 
     it("routes createTask correctly", async () => {
       vi.mocked(fetch).mockResolvedValue(
@@ -50,7 +45,7 @@ describe("AsanaAdapter", () => {
       const result = await adapter.callTool("createTask", {
         projectId: "proj-1",
         data: { name: "New Task" },
-      });
+      }, credentials);
       expect(result).toEqual({ data: { gid: "task-1", name: "New Task" } });
       expect(fetch).toHaveBeenLastCalledWith(
         "https://app.asana.com/api/1.0/tasks",
@@ -65,7 +60,7 @@ describe("AsanaAdapter", () => {
       const result = await adapter.callTool("updateTask", {
         taskId: "task-1",
         data: { completed: true },
-      });
+      }, credentials);
       expect(result).toEqual({ data: { gid: "task-1" } });
     });
 
@@ -76,7 +71,7 @@ describe("AsanaAdapter", () => {
       const result = await adapter.callTool("addComment", {
         taskId: "task-1",
         text: "Done!",
-      });
+      }, credentials);
       expect(result).toEqual({ data: { gid: "story-1", text: "Done!" } });
     });
 
@@ -86,12 +81,12 @@ describe("AsanaAdapter", () => {
           JSON.stringify({ data: { gid: "proj-1", name: "My Project" } }),
         ),
       );
-      const result = await adapter.callTool("getProject", { projectId: "proj-1" });
+      const result = await adapter.callTool("getProject", { projectId: "proj-1" }, credentials);
       expect(result).toEqual({ data: { gid: "proj-1", name: "My Project" } });
     });
 
     it("throws for unknown method", async () => {
-      await expect(adapter.callTool("unknown", {})).rejects.toThrow(
+      await expect(adapter.callTool("unknown", {}, credentials)).rejects.toThrow(
         "Unknown method: unknown",
       );
     });
@@ -99,7 +94,7 @@ describe("AsanaAdapter", () => {
     it("throws when API returns error status", async () => {
       vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 404 }));
       await expect(
-        adapter.callTool("getProject", { projectId: "bad" }),
+        adapter.callTool("getProject", { projectId: "bad" }, credentials),
       ).rejects.toThrow("Asana API error: 404");
     });
   });

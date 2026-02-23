@@ -8,7 +8,6 @@ interface PersonaFormProps {
     id?: string;
     name: string;
     avatarUrl?: string | null;
-    slackChannelId?: string | null;
     personalityConfig?: Record<string, unknown>;
   };
 }
@@ -29,7 +28,6 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
     const body = {
       name: form.get("name") as string,
       avatarUrl: (form.get("avatarUrl") as string) || undefined,
-      slackChannelId: (form.get("slackChannelId") as string) || undefined,
       personalityConfig: {},
     };
 
@@ -49,6 +47,28 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
         const data = await res.json();
         setError(data.error || "Failed to save persona");
         return;
+      }
+
+      const persona = await res.json();
+
+      // For new personas, auto-trigger Slack OAuth flow
+      if (!isEdit && persona.id) {
+        try {
+          const slackRes = await fetch(`/api/personas/${persona.id}/slack-app`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+          });
+
+          if (slackRes.ok) {
+            const slackData = await slackRes.json();
+            if (slackData.oauthUrl) {
+              window.location.href = slackData.oauthUrl;
+              return;
+            }
+          }
+        } catch {
+          // Slack setup failed — still navigate to persona page
+        }
       }
 
       router.push("/dashboard/personas");
@@ -105,24 +125,6 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
           name="avatarUrl"
           type="url"
           defaultValue={initialData?.avatarUrl ?? ""}
-          className={inputClass}
-          style={inputStyle}
-        />
-      </div>
-
-      <div>
-        <label
-          htmlFor="slackChannelId"
-          className="mb-1 block text-sm font-medium"
-          style={{ color: "#0F1D2F" }}
-        >
-          Slack Channel ID
-        </label>
-        <input
-          id="slackChannelId"
-          name="slackChannelId"
-          type="text"
-          defaultValue={initialData?.slackChannelId ?? ""}
           className={inputClass}
           style={inputStyle}
         />

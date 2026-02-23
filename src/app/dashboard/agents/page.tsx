@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { AgentCard } from "@/components/agent-card";
@@ -24,13 +25,13 @@ export default async function AgentsPage() {
         >
           Agents
         </h1>
-        <a
+        <Link
           href="/dashboard/agents/new"
           className="rounded-md px-4 py-2 text-sm font-medium text-white"
           style={{ background: "#FF6B2C" }}
         >
           New Agent
-        </a>
+        </Link>
       </div>
 
       {agents.length === 0 ? (

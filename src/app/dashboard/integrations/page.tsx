@@ -2,6 +2,7 @@ import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { INTEGRATION_NAMES, GOOGLE_INTEGRATIONS } from "@/lib/validation";
 import { IntegrationCard } from "@/components/integration-card";
+import { SlackWorkspaceConfig } from "@/components/slack-workspace-config";
 
 const INTEGRATIONS_CONFIG = [
   {
@@ -153,6 +154,12 @@ export default async function IntegrationsPage() {
       >
         Integrations
       </h1>
+
+      {session.user.role === "ADMIN" && (
+        <div className="mb-6">
+          <SlackWorkspaceConfig />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {INTEGRATIONS_CONFIG.map((config) => {

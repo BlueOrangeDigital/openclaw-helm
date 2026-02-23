@@ -34,10 +34,7 @@ describe("HubSpotAdapter", () => {
   });
 
   describe("callTool", () => {
-    beforeEach(async () => {
-      vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ results: [] })));
-      await adapter.healthCheck({ accessToken: "test-token" });
-    });
+    const credentials = { accessToken: "test-token" };
 
     it("routes createContact correctly", async () => {
       vi.mocked(fetch).mockResolvedValue(
@@ -45,7 +42,7 @@ describe("HubSpotAdapter", () => {
       );
       const result = await adapter.callTool("createContact", {
         data: { email: "test@example.com" },
-      });
+      }, credentials);
       expect(result).toEqual({ id: "101", properties: {} });
       expect(fetch).toHaveBeenLastCalledWith(
         "https://api.hubapi.com/crm/v3/objects/contacts",
@@ -60,7 +57,7 @@ describe("HubSpotAdapter", () => {
       const result = await adapter.callTool("updateContact", {
         id: "101",
         data: { firstname: "Updated" },
-      });
+      }, credentials);
       expect(result).toEqual({ id: "101", properties: {} });
     });
 
@@ -68,7 +65,7 @@ describe("HubSpotAdapter", () => {
       vi.mocked(fetch).mockResolvedValue(
         new Response(JSON.stringify({ id: "101", properties: { email: "a@b.com" } })),
       );
-      const result = await adapter.callTool("getContact", { id: "101" });
+      const result = await adapter.callTool("getContact", { id: "101" }, credentials);
       expect(result).toEqual({ id: "101", properties: { email: "a@b.com" } });
     });
 
@@ -78,7 +75,7 @@ describe("HubSpotAdapter", () => {
       );
       const result = await adapter.callTool("createCompany", {
         data: { name: "Acme" },
-      });
+      }, credentials);
       expect(result).toEqual({ id: "201" });
     });
 
@@ -89,7 +86,7 @@ describe("HubSpotAdapter", () => {
       const result = await adapter.callTool("updateCompany", {
         id: "201",
         data: { name: "Acme Inc" },
-      });
+      }, credentials);
       expect(result).toEqual({ id: "201" });
     });
 
@@ -99,7 +96,7 @@ describe("HubSpotAdapter", () => {
       );
       const result = await adapter.callTool("createDeal", {
         data: { dealname: "Big Deal" },
-      });
+      }, credentials);
       expect(result).toEqual({ id: "301" });
     });
 
@@ -110,7 +107,7 @@ describe("HubSpotAdapter", () => {
       const result = await adapter.callTool("updateDeal", {
         id: "301",
         data: { amount: "10000" },
-      });
+      }, credentials);
       expect(result).toEqual({ id: "301" });
     });
 
@@ -121,7 +118,7 @@ describe("HubSpotAdapter", () => {
       const result = await adapter.callTool("enrollInSequence", {
         contactId: "101",
         sequenceId: "seq-1",
-      });
+      }, credentials);
       expect(result).toEqual({ enrollmentId: "e1" });
     });
 
@@ -131,12 +128,12 @@ describe("HubSpotAdapter", () => {
       );
       const result = await adapter.callTool("getEngagementMetrics", {
         contactId: "101",
-      });
+      }, credentials);
       expect(result).toEqual({ results: [{ type: "EMAIL" }] });
     });
 
     it("throws for unknown method", async () => {
-      await expect(adapter.callTool("unknown", {})).rejects.toThrow(
+      await expect(adapter.callTool("unknown", {}, credentials)).rejects.toThrow(
         "Unknown method: unknown",
       );
     });
@@ -144,7 +141,7 @@ describe("HubSpotAdapter", () => {
     it("throws when API returns error status", async () => {
       vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 500 }));
       await expect(
-        adapter.callTool("getContact", { id: "101" }),
+        adapter.callTool("getContact", { id: "101" }, credentials),
       ).rejects.toThrow("HubSpot API error: 500");
     });
   });
