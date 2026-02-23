@@ -221,6 +221,15 @@ This starts PostgreSQL 16 on port 5432 and Redis 7 on port 6379.
 
 ### 3. Configure environment
 
+Pull the secrets from AWS using the following script:
+```bash
+./scripts/aws-secrets.sh pull --profile bod-internal --region us-east-2
+```
+
+This assumes your bod-internal profile is setup to the AWS account id 2289-4063-6803
+
+Or setup manually
+
 ```bash
 cp .env.example .env
 ```
