@@ -18,13 +18,13 @@ export function CostSummaryCards({ summary }: { summary: CostSummary }) {
       {cards.map((card) => (
         <div
           key={card.label}
-          className="rounded-lg bg-white p-5"
-          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+          className="rounded-lg p-5"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
         >
-          <p className="text-sm font-medium" style={{ color: "#94A3B8" }}>
+          <p className="text-sm font-medium" style={{ color: "var(--text-muted)" }}>
             {card.label}
           </p>
-          <p className="mt-1 text-2xl font-semibold" style={{ color: "#0F1D2F" }}>
+          <p className="mt-1 text-2xl font-semibold" style={{ color: "var(--text-primary)" }}>
             {card.value}
           </p>
         </div>

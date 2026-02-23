@@ -53,8 +53,8 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
   const inputClass =
     "w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none";
   const inputStyle = {
-    border: "1px solid rgba(15,29,47,0.15)",
-    color: "#0F1D2F",
+    border: "1px solid var(--border-default)",
+    color: "var(--text-primary)",
   };
   const focusStyle = "focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
 
@@ -73,7 +73,7 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
         <label
           htmlFor="personaId"
           className="mb-1 block text-sm font-medium"
-          style={{ color: "#0F1D2F" }}
+          style={{ color: "var(--text-primary)" }}
         >
           Persona
         </label>
@@ -96,7 +96,7 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
         <label
           htmlFor="workflowTemplateId"
           className="mb-1 block text-sm font-medium"
-          style={{ color: "#0F1D2F" }}
+          style={{ color: "var(--text-primary)" }}
         >
           Workflow
         </label>
@@ -119,7 +119,7 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
         <label
           htmlFor="pollingIntervalMin"
           className="mb-1 block text-sm font-medium"
-          style={{ color: "#0F1D2F" }}
+          style={{ color: "var(--text-primary)" }}
         >
           Polling Interval (minutes)
         </label>
@@ -139,7 +139,7 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
         <label
           htmlFor="costBudget"
           className="mb-1 block text-sm font-medium"
-          style={{ color: "#0F1D2F" }}
+          style={{ color: "var(--text-primary)" }}
         >
           Cost Budget ($)
         </label>
@@ -159,7 +159,7 @@ export function AgentForm({ personas, workflows }: AgentFormProps) {
         type="submit"
         disabled={loading}
         className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-        style={{ background: "#FF6B2C" }}
+        style={{ background: "var(--accent)" }}
       >
         {loading ? "Creating..." : "Create Agent"}
       </button>

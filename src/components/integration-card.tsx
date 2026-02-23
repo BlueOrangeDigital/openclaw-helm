@@ -20,7 +20,7 @@ export interface IntegrationCardProps {
 }
 
 const statusStyles: Record<string, { bg: string; color: string }> = {
-  NOT_CONFIGURED: { bg: "rgba(15,29,47,0.06)", color: "#94A3B8" },
+  NOT_CONFIGURED: { bg: "var(--border-divider)", color: "var(--text-muted)" },
   CONNECTED: { bg: "rgba(22,163,74,0.1)", color: "#16A34A" },
   FAILED: { bg: "rgba(220,38,38,0.1)", color: "#DC2626" },
 };
@@ -105,8 +105,8 @@ export function IntegrationCard({
 
   return (
     <div
-      className="rounded-lg bg-white transition-shadow hover:shadow-md"
-      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      className="rounded-lg transition-shadow hover:shadow-md"
+      style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
     >
       <button
         type="button"
@@ -114,7 +114,7 @@ export function IntegrationCard({
         className="flex w-full items-center justify-between p-5 text-left"
         data-testid="integration-card-toggle"
       >
-        <h3 className="font-semibold" style={{ color: "#0F1D2F" }}>
+        <h3 className="font-semibold" style={{ color: "var(--text-primary)" }}>
           {displayName}
         </h3>
         <span
@@ -129,7 +129,7 @@ export function IntegrationCard({
       {expanded && (
         <div
           className="px-5 pb-5 pt-3"
-          style={{ borderTop: "1px solid rgba(15,29,47,0.06)" }}
+          style={{ borderTop: "1px solid var(--border-divider)" }}
         >
           {error && (
             <div
@@ -141,7 +141,7 @@ export function IntegrationCard({
           )}
 
           {isGoogleManaged ? (
-            <p className="text-sm" style={{ color: "#94A3B8" }}>
+            <p className="text-sm" style={{ color: "var(--text-muted)" }}>
               {status === "NOT_CONFIGURED"
                 ? "Not configured \u2014 sign in with Google to connect"
                 : "Connected via Google sign-in"}
@@ -153,7 +153,7 @@ export function IntegrationCard({
                   <label
                     htmlFor={`${name}-${field.key}`}
                     className="mb-1 block text-sm font-medium"
-                    style={{ color: "#0F1D2F" }}
+                    style={{ color: "var(--text-primary)" }}
                   >
                     {field.label}
                   </label>
@@ -166,7 +166,7 @@ export function IntegrationCard({
                       hasCredentials ? "Leave blank to keep existing" : undefined
                     }
                     className="w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]"
-                    style={{ border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" }}
+                    style={{ border: "1px solid var(--border-default)", color: "var(--text-primary)" }}
                   />
                 </div>
               ))}
@@ -176,7 +176,7 @@ export function IntegrationCard({
                   type="submit"
                   disabled={saving}
                   className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-                  style={{ background: "#FF6B2C" }}
+                  style={{ background: "var(--accent)" }}
                 >
                   {saving ? "Saving..." : "Save"}
                 </button>
@@ -186,8 +186,8 @@ export function IntegrationCard({
                   disabled={testing}
                   className="rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50"
                   style={{
-                    border: "1px solid rgba(15,29,47,0.15)",
-                    color: "#0F1D2F",
+                    border: "1px solid var(--border-default)",
+                    color: "var(--text-primary)",
                   }}
                 >
                   {testing ? "Testing..." : "Test Connection"}
@@ -197,7 +197,7 @@ export function IntegrationCard({
           )}
 
           {lastCheckedAt && (
-            <p className="mt-3 text-xs" style={{ color: "#94A3B8" }}>
+            <p className="mt-3 text-xs" style={{ color: "var(--text-muted)" }}>
               Last checked: {new Date(lastCheckedAt).toLocaleDateString()}
             </p>
           )}

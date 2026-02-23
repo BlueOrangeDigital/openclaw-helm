@@ -31,33 +31,33 @@ export default async function ApprovalsPage() {
   const resolved = approvals.filter((a) => a.status !== "PENDING");
 
   const thStyle = {
-    color: "#94A3B8",
+    color: "var(--text-muted)",
   };
 
   return (
     <div>
       <h1
         className="mb-6 text-2xl font-bold"
-        style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+        style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
       >
         Approvals
       </h1>
 
-      <h2 className="mb-3 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+      <h2 className="mb-3 text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
         Pending ({pending.length})
       </h2>
 
       {pending.length === 0 ? (
-        <p className="mb-8 text-sm" style={{ color: "#94A3B8" }}>
+        <p className="mb-8 text-sm" style={{ color: "var(--text-muted)" }}>
           No pending approvals.
         </p>
       ) : (
         <div
-          className="mb-8 overflow-x-auto rounded-lg bg-white"
-          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+          className="mb-8 overflow-x-auto rounded-lg"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
         >
           <table className="min-w-full">
-            <thead style={{ borderBottom: "1px solid rgba(15,29,47,0.06)" }}>
+            <thead style={{ borderBottom: "1px solid var(--border-divider)" }}>
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Agent / Persona</th>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Stage</th>
@@ -73,23 +73,23 @@ export default async function ApprovalsPage() {
                   <tr
                     key={approval.id}
                     className="hover:bg-[#F7F5F0]"
-                    style={{ borderBottom: "1px solid rgba(15,29,47,0.04)" }}
+                    style={{ borderBottom: "1px solid var(--border-subtle)" }}
                   >
-                    <td className="px-4 py-3 text-sm" style={{ color: "#0F1D2F" }}>
+                    <td className="px-4 py-3 text-sm" style={{ color: "var(--text-primary)" }}>
                       <a
                         href={`/dashboard/agents/${approval.agentInstanceId}`}
                         className="font-medium"
-                        style={{ color: "#FF6B2C" }}
+                        style={{ color: "var(--accent)" }}
                       >
                         {approval.agentInstance.persona.name}
                       </a>
-                      <span className="block text-xs" style={{ color: "#94A3B8" }}>
+                      <span className="block text-xs" style={{ color: "var(--text-muted)" }}>
                         {approval.agentInstance.workflowTemplate.name}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm" style={{ color: "#0F1D2F" }}>{approval.stageName}</td>
-                    <td className="px-4 py-3 text-sm" style={{ color: "#0F1D2F" }}>{approval.approvalType}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm" style={{ color: "#94A3B8" }}>
+                    <td className="px-4 py-3 text-sm" style={{ color: "var(--text-primary)" }}>{approval.stageName}</td>
+                    <td className="px-4 py-3 text-sm" style={{ color: "var(--text-primary)" }}>{approval.approvalType}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm" style={{ color: "var(--text-muted)" }}>
                       {new Date(approval.createdAt).toLocaleString()}
                     </td>
                     <td className="px-4 py-3">
@@ -108,21 +108,21 @@ export default async function ApprovalsPage() {
         </div>
       )}
 
-      <h2 className="mb-3 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+      <h2 className="mb-3 text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
         Resolved ({resolved.length})
       </h2>
 
       {resolved.length === 0 ? (
-        <p className="text-sm" style={{ color: "#94A3B8" }}>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           No resolved approvals yet.
         </p>
       ) : (
         <div
-          className="overflow-x-auto rounded-lg bg-white"
-          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+          className="overflow-x-auto rounded-lg"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
         >
           <table className="min-w-full">
-            <thead style={{ borderBottom: "1px solid rgba(15,29,47,0.06)" }}>
+            <thead style={{ borderBottom: "1px solid var(--border-divider)" }}>
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Agent / Persona</th>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Stage</th>
@@ -139,26 +139,26 @@ export default async function ApprovalsPage() {
                   <tr
                     key={approval.id}
                     className="hover:bg-[#F7F5F0]"
-                    style={{ borderBottom: "1px solid rgba(15,29,47,0.04)" }}
+                    style={{ borderBottom: "1px solid var(--border-subtle)" }}
                   >
-                    <td className="px-4 py-3 text-sm" style={{ color: "#0F1D2F" }}>
+                    <td className="px-4 py-3 text-sm" style={{ color: "var(--text-primary)" }}>
                       <a
                         href={`/dashboard/agents/${approval.agentInstanceId}`}
                         className="font-medium"
-                        style={{ color: "#FF6B2C" }}
+                        style={{ color: "var(--accent)" }}
                       >
                         {approval.agentInstance.persona.name}
                       </a>
-                      <span className="block text-xs" style={{ color: "#94A3B8" }}>
+                      <span className="block text-xs" style={{ color: "var(--text-muted)" }}>
                         {approval.agentInstance.workflowTemplate.name}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm" style={{ color: "#0F1D2F" }}>{approval.stageName}</td>
-                    <td className="px-4 py-3 text-sm" style={{ color: "#0F1D2F" }}>{approval.approvalType}</td>
-                    <td className="px-4 py-3 text-sm" style={{ color: "#0F1D2F" }}>
+                    <td className="px-4 py-3 text-sm" style={{ color: "var(--text-primary)" }}>{approval.stageName}</td>
+                    <td className="px-4 py-3 text-sm" style={{ color: "var(--text-primary)" }}>{approval.approvalType}</td>
+                    <td className="px-4 py-3 text-sm" style={{ color: "var(--text-primary)" }}>
                       {approval.resolvedBy?.name ?? approval.resolvedBy?.email ?? "—"}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm" style={{ color: "#94A3B8" }}>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm" style={{ color: "var(--text-muted)" }}>
                       {approval.resolvedAt
                         ? new Date(approval.resolvedAt).toLocaleString()
                         : "—"}

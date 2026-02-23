@@ -53,7 +53,7 @@ export default async function DashboardOverview() {
     <div>
       <h1
         className="mb-6 text-2xl font-bold"
-        style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+        style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
       >
         Dashboard Overview
       </h1>
@@ -62,10 +62,10 @@ export default async function DashboardOverview() {
         {stats.map((stat) => (
           <div
             key={stat.label}
-            className="rounded-lg bg-white p-5"
-            style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+            className="rounded-lg p-5"
+            style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
           >
-            <p className="text-sm font-medium" style={{ color: "#94A3B8" }}>
+            <p className="text-sm font-medium" style={{ color: "var(--text-muted)" }}>
               {stat.label}
             </p>
             <p
@@ -83,33 +83,33 @@ export default async function DashboardOverview() {
       </div>
 
       <div
-        className="mb-8 rounded-lg bg-white p-5"
-        style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+        className="mb-8 rounded-lg p-5"
+        style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       >
         <div className="mb-4 flex items-center justify-between">
           <h2
             className="text-lg font-semibold"
-            style={{ color: "#0F1D2F" }}
+            style={{ color: "var(--text-primary)" }}
           >
             Cost by Agent
           </h2>
           <Link
             href="/dashboard/costs"
             className="text-sm font-medium hover:underline"
-            style={{ color: "#FF6B2C" }}
+            style={{ color: "var(--accent)" }}
           >
             View All Costs &rarr;
           </Link>
         </div>
         {costByAgent.length === 0 ? (
-          <p className="text-sm" style={{ color: "#94A3B8" }}>No cost data yet.</p>
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>No cost data yet.</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b" style={{ borderColor: "rgba(15,29,47,0.06)" }}>
-                <th className="pb-2 text-left font-medium" style={{ color: "#94A3B8" }}>Agent</th>
-                <th className="pb-2 text-right font-medium" style={{ color: "#94A3B8" }}>Calls</th>
-                <th className="pb-2 text-right font-medium" style={{ color: "#94A3B8" }}>Total Cost</th>
+              <tr className="border-b" style={{ borderColor: "var(--border-divider)" }}>
+                <th className="pb-2 text-left font-medium" style={{ color: "var(--text-muted)" }}>Agent</th>
+                <th className="pb-2 text-right font-medium" style={{ color: "var(--text-muted)" }}>Calls</th>
+                <th className="pb-2 text-right font-medium" style={{ color: "var(--text-muted)" }}>Total Cost</th>
               </tr>
             </thead>
             <tbody>
@@ -122,11 +122,11 @@ export default async function DashboardOverview() {
                   <tr
                     key={row.agentInstanceId}
                     className="border-b last:border-0"
-                    style={{ borderColor: "rgba(15,29,47,0.06)" }}
+                    style={{ borderColor: "var(--border-divider)" }}
                   >
-                    <td className="py-2" style={{ color: "#0F1D2F" }}>{label}</td>
-                    <td className="py-2 text-right" style={{ color: "#5A6B7F" }}>{row._count}</td>
-                    <td className="py-2 text-right font-medium" style={{ color: "#0F1D2F" }}>
+                    <td className="py-2" style={{ color: "var(--text-primary)" }}>{label}</td>
+                    <td className="py-2 text-right" style={{ color: "var(--text-secondary)" }}>{row._count}</td>
+                    <td className="py-2 text-right font-medium" style={{ color: "var(--text-primary)" }}>
                       ${Number(row._sum.cost ?? 0).toFixed(4)}
                     </td>
                   </tr>
@@ -138,20 +138,20 @@ export default async function DashboardOverview() {
       </div>
 
       <div
-        className="rounded-lg bg-white p-5"
-        style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+        className="rounded-lg p-5"
+        style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       >
         <div className="mb-4 flex items-center justify-between">
           <h2
             className="text-lg font-semibold"
-            style={{ color: "#0F1D2F" }}
+            style={{ color: "var(--text-primary)" }}
           >
             Recent Activity
           </h2>
           <Link
             href="/dashboard/audit"
             className="text-sm font-medium hover:underline"
-            style={{ color: "#FF6B2C" }}
+            style={{ color: "var(--accent)" }}
           >
             View All Activity Logs &rarr;
           </Link>

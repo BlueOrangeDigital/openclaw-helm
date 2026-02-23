@@ -38,39 +38,39 @@ export function ThresholdConfig({
   };
 
   return (
-    <div className="mt-3 space-y-2 pt-3" style={{ borderTop: "1px solid rgba(15,29,47,0.06)" }}>
+    <div className="mt-3 space-y-2 pt-3" style={{ borderTop: "1px solid var(--border-divider)" }}>
       <div className="flex items-center gap-2">
-        <label className="text-xs w-20" style={{ color: "#94A3B8" }}>Budget ($)</label>
+        <label className="text-xs w-20" style={{ color: "var(--text-muted)" }}>Budget ($)</label>
         <input
           type="number"
           value={budgetVal}
           onChange={(e) => setBudgetVal(Number(e.target.value))}
           className="w-20 rounded px-2 py-1 text-xs"
-          style={{ border: "1px solid rgba(15,29,47,0.12)", color: "#0F1D2F" }}
+          style={{ border: "1px solid var(--border-default)", color: "var(--text-primary)" }}
           min={0}
           step={0.01}
         />
       </div>
       <div className="flex items-center gap-2">
-        <label className="text-xs w-20" style={{ color: "#94A3B8" }}>Warning %</label>
+        <label className="text-xs w-20" style={{ color: "var(--text-muted)" }}>Warning %</label>
         <input
           type="number"
           value={warning}
           onChange={(e) => setWarning(Number(e.target.value))}
           className="w-20 rounded px-2 py-1 text-xs"
-          style={{ border: "1px solid rgba(15,29,47,0.12)", color: "#0F1D2F" }}
+          style={{ border: "1px solid var(--border-default)", color: "var(--text-primary)" }}
           min={1}
           max={100}
         />
       </div>
       <div className="flex items-center gap-2">
-        <label className="text-xs w-20" style={{ color: "#94A3B8" }}>Pause %</label>
+        <label className="text-xs w-20" style={{ color: "var(--text-muted)" }}>Pause %</label>
         <input
           type="number"
           value={pause}
           onChange={(e) => setPause(Number(e.target.value))}
           className="w-20 rounded px-2 py-1 text-xs"
-          style={{ border: "1px solid rgba(15,29,47,0.12)", color: "#0F1D2F" }}
+          style={{ border: "1px solid var(--border-default)", color: "var(--text-primary)" }}
           min={1}
           max={200}
         />
@@ -79,7 +79,7 @@ export function ThresholdConfig({
         onClick={handleSave}
         disabled={saving}
         className="rounded px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
-        style={{ background: "#FF6B2C" }}
+        style={{ background: "var(--accent)" }}
       >
         {saving ? "Saving..." : "Save"}
       </button>

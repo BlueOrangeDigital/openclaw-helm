@@ -7,8 +7,8 @@ export async function Header() {
 
   return (
     <header
-      className="flex h-16 items-center justify-between border-b px-6"
-      style={{ background: "#FFFFFF", borderColor: "rgba(15,29,47,0.08)" }}
+      className="flex h-16 items-center justify-between border-b px-6 transition-colors duration-300"
+      style={{ background: "var(--bg-header)", borderColor: "var(--border-default)" }}
     >
       <div />
       <UserMenu userName={user.name ?? ""} userRole={user.role} />

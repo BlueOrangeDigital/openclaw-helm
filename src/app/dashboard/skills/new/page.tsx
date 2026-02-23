@@ -24,21 +24,21 @@ export default async function NewSkillPage() {
         <Link
           href="/dashboard/skills"
           className="text-sm hover:underline"
-          style={{ color: "#FF6B2C" }}
+          style={{ color: "var(--accent)" }}
         >
           &larr; Back to Skills
         </Link>
         <h1
           className="mt-2 text-2xl font-bold"
-          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+          style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
         >
           Create Skill
         </h1>
       </div>
 
       <div
-        className="rounded-lg bg-white p-5"
-        style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+        className="rounded-lg p-5"
+        style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       >
         <SkillForm availableTools={availableTools} />
       </div>

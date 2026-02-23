@@ -37,7 +37,7 @@ export function PollingIntervalConfig({ agentId, intervalMin }: PollingIntervalC
       <button
         onClick={() => setEditing(true)}
         className="mt-2 text-xs font-medium hover:underline"
-        style={{ color: "#FF6B2C" }}
+        style={{ color: "var(--accent)" }}
       >
         Edit
       </button>
@@ -53,21 +53,21 @@ export function PollingIntervalConfig({ agentId, intervalMin }: PollingIntervalC
         value={value}
         onChange={(e) => setValue(Number(e.target.value))}
         className="w-20 rounded border px-2 py-1 text-sm"
-        style={{ borderColor: "rgba(15,29,47,0.15)" }}
+        style={{ borderColor: "var(--border-default)" }}
       />
-      <span className="text-xs" style={{ color: "#94A3B8" }}>min</span>
+      <span className="text-xs" style={{ color: "var(--text-muted)" }}>min</span>
       <button
         onClick={save}
         disabled={saving || value < 5 || value > 1440}
         className="rounded px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
-        style={{ background: "#FF6B2C" }}
+        style={{ background: "var(--accent)" }}
       >
         {saving ? "..." : "Save"}
       </button>
       <button
         onClick={() => { setValue(intervalMin); setEditing(false); }}
         className="text-xs font-medium"
-        style={{ color: "#94A3B8" }}
+        style={{ color: "var(--text-muted)" }}
       >
         Cancel
       </button>

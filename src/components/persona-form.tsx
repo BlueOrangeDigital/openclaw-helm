@@ -80,7 +80,7 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
 
   const inputClass =
     "w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
-  const inputStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
+  const inputStyle = { border: "1px solid var(--border-default)", color: "var(--text-primary)" };
 
   return (
     <form onSubmit={handleSubmit} className="max-w-lg space-y-5">
@@ -97,7 +97,7 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
         <label
           htmlFor="name"
           className="mb-1 block text-sm font-medium"
-          style={{ color: "#0F1D2F" }}
+          style={{ color: "var(--text-primary)" }}
         >
           Name
         </label>
@@ -116,7 +116,7 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
         <label
           htmlFor="avatarUrl"
           className="mb-1 block text-sm font-medium"
-          style={{ color: "#0F1D2F" }}
+          style={{ color: "var(--text-primary)" }}
         >
           Avatar URL
         </label>
@@ -134,7 +134,7 @@ export function PersonaForm({ initialData }: PersonaFormProps) {
         type="submit"
         disabled={loading}
         className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-        style={{ background: "#FF6B2C" }}
+        style={{ background: "var(--accent)" }}
       >
         {loading ? "Saving..." : isEdit ? "Update Persona" : "Create Persona"}
       </button>

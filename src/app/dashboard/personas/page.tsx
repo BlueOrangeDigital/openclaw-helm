@@ -21,14 +21,14 @@ export default async function PersonasPage() {
       <div className="mb-6 flex items-center justify-between">
         <h1
           className="text-2xl font-bold"
-          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+          style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
         >
           Personas
         </h1>
         <Link
           href="/dashboard/personas/new"
           className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-white"
-          style={{ background: "#FF6B2C" }}
+          style={{ background: "var(--accent)" }}
         >
           <Plus className="h-4 w-4" />
           New Persona
@@ -36,7 +36,7 @@ export default async function PersonasPage() {
       </div>
 
       {personas.length === 0 ? (
-        <p className="text-sm" style={{ color: "#94A3B8" }}>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           No personas found.
         </p>
       ) : (
@@ -45,17 +45,17 @@ export default async function PersonasPage() {
             <Link
               key={persona.id}
               href={`/dashboard/personas/${persona.id}`}
-              className="block rounded-lg bg-white p-5 transition-shadow hover:shadow-md"
-              style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+              className="block rounded-lg p-5 transition-shadow hover:shadow-md"
+              style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
             >
-              <h3 className="font-semibold" style={{ color: "#0F1D2F" }}>
+              <h3 className="font-semibold" style={{ color: "var(--text-primary)" }}>
                 {persona.name}
               </h3>
-              <p className="mt-1 text-sm" style={{ color: "#94A3B8" }}>
+              <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
                 {persona._count.agentInstances} agent
                 {persona._count.agentInstances !== 1 ? "s" : ""}
               </p>
-              <p className="mt-2 text-xs" style={{ color: "#94A3B8" }}>
+              <p className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
                 Created {new Date(persona.createdAt).toLocaleDateString()}
               </p>
             </Link>

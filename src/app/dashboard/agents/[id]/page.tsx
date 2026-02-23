@@ -80,11 +80,11 @@ export default async function AgentDetailPage({
         <div>
           <h1
             className="text-2xl font-bold"
-            style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+            style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
           >
             {agent.persona.name}
           </h1>
-          <p className="text-sm" style={{ color: "#94A3B8" }}>
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
             {agent.workflowTemplate.name}
           </p>
         </div>
@@ -98,7 +98,7 @@ export default async function AgentDetailPage({
           <Link
             href={`/dashboard/agents/${agent.id}/chat`}
             className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-white"
-            style={{ background: "#FF6B2C" }}
+            style={{ background: "var(--accent)" }}
           >
             Chat
           </Link>
@@ -108,35 +108,35 @@ export default async function AgentDetailPage({
 
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
         <div
-          className="rounded-lg bg-white p-5"
-          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+          className="rounded-lg p-5"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
         >
-          <p className="text-sm font-medium" style={{ color: "#94A3B8" }}>
+          <p className="text-sm font-medium" style={{ color: "var(--text-muted)" }}>
             Current Stage
           </p>
-          <p className="mt-1 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+          <p className="mt-1 text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
             {agent.currentStage ?? "N/A"}
           </p>
           {currentStage?.description && (
-            <p className="mt-2 text-xs leading-relaxed" style={{ color: "#5A6B7F" }}>
+            <p className="mt-2 text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
               {currentStage.description}
             </p>
           )}
         </div>
 
         <div
-          className="rounded-lg bg-white p-5"
-          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+          className="rounded-lg p-5"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
         >
-          <p className="text-sm font-medium" style={{ color: "#94A3B8" }}>
+          <p className="text-sm font-medium" style={{ color: "var(--text-muted)" }}>
             Cost Usage
           </p>
-          <p className="mt-1 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+          <p className="mt-1 text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
             ${spent.toFixed(2)} / ${budget.toFixed(2)}
           </p>
           <div
             className="mt-2 h-2 w-full overflow-hidden rounded-full"
-            style={{ background: "rgba(15,29,47,0.06)" }}
+            style={{ background: "var(--bar-track)" }}
           >
             <div
               className="h-full rounded-full"
@@ -160,13 +160,13 @@ export default async function AgentDetailPage({
         </div>
 
         <div
-          className="rounded-lg bg-white p-5"
-          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+          className="rounded-lg p-5"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
         >
-          <p className="text-sm font-medium" style={{ color: "#94A3B8" }}>
+          <p className="text-sm font-medium" style={{ color: "var(--text-muted)" }}>
             Polling Interval
           </p>
-          <p className="mt-1 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+          <p className="mt-1 text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
             {agent.pollingIntervalMin} min
           </p>
           <PollingIntervalConfig
@@ -180,13 +180,13 @@ export default async function AgentDetailPage({
         <div
           className="mb-6 rounded-lg p-5"
           style={{
-            border: "1px solid rgba(255,107,44,0.2)",
-            background: "rgba(255,107,44,0.04)",
+            border: "1px solid var(--accent-border)",
+            background: "var(--accent-bg)",
           }}
         >
           <h2
             className="mb-3 text-lg font-semibold"
-            style={{ color: "#FF6B2C" }}
+            style={{ color: "var(--accent)" }}
           >
             Pending Approvals
           </h2>
@@ -196,10 +196,10 @@ export default async function AgentDetailPage({
                 key={approval.id}
                 className="flex items-center justify-between text-sm"
               >
-                <span style={{ color: "#0F1D2F" }}>
+                <span style={{ color: "var(--text-primary)" }}>
                   {approval.stageName} &mdash; {approval.approvalType}
                 </span>
-                <span className="text-xs" style={{ color: "#94A3B8" }}>
+                <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                   {new Date(approval.createdAt).toLocaleDateString()}
                 </span>
               </li>
@@ -210,18 +210,18 @@ export default async function AgentDetailPage({
 
       <div
         className="rounded-lg bg-white p-5"
-        style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+        style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       >
         <h2
           className="mb-4 text-lg font-semibold"
-          style={{ color: "#0F1D2F" }}
+          style={{ color: "var(--text-primary)" }}
         >
           Activity Log
         </h2>
         <ActivityFeed entries={agent.auditLogs} />
         {totalLogPages > 1 && (
-          <div className="mt-4 flex items-center justify-between border-t pt-4" style={{ borderColor: "rgba(15,29,47,0.06)" }}>
-            <span className="text-xs" style={{ color: "#94A3B8" }}>
+          <div className="mt-4 flex items-center justify-between border-t pt-4" style={{ borderColor: "var(--border-divider)" }}>
+            <span className="text-xs" style={{ color: "var(--text-muted)" }}>
               Page {logPage} of {totalLogPages} ({totalLogs} entries)
             </span>
             <div className="flex gap-2">
@@ -229,7 +229,7 @@ export default async function AgentDetailPage({
                 <Link
                   href={`/dashboard/agents/${agent.id}?logPage=${logPage - 1}`}
                   className="rounded border px-3 py-1 text-xs font-medium"
-                  style={{ borderColor: "rgba(15,29,47,0.12)", color: "#0F1D2F" }}
+                  style={{ borderColor: "var(--border-default)", color: "var(--text-primary)" }}
                 >
                   &larr; Prev
                 </Link>
@@ -238,7 +238,7 @@ export default async function AgentDetailPage({
                 <Link
                   href={`/dashboard/agents/${agent.id}?logPage=${logPage + 1}`}
                   className="rounded border px-3 py-1 text-xs font-medium"
-                  style={{ borderColor: "rgba(15,29,47,0.12)", color: "#0F1D2F" }}
+                  style={{ borderColor: "var(--border-default)", color: "var(--text-primary)" }}
                 >
                   Next &rarr;
                 </Link>

@@ -26,14 +26,14 @@ export function AlertLog({ initialAlerts }: { initialAlerts: CostAlert[] }) {
 
   return (
     <div
-      className="rounded-lg bg-white p-5"
-      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      className="rounded-lg p-5"
+      style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
     >
-      <h3 className="text-sm font-medium mb-3" style={{ color: "#94A3B8" }}>
+      <h3 className="text-sm font-medium mb-3" style={{ color: "var(--text-muted)" }}>
         Recent Alerts
       </h3>
       {alerts.length === 0 ? (
-        <p className="text-sm" style={{ color: "#94A3B8" }}>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           No recent alerts
         </p>
       ) : (
@@ -46,14 +46,14 @@ export function AlertLog({ initialAlerts }: { initialAlerts: CostAlert[] }) {
                   background: alert.alertLevel === "exceeded" ? "#DC2626" : "#CA8A04",
                 }}
               />
-              <span className="font-medium" style={{ color: "#0F1D2F" }}>
+              <span className="font-medium" style={{ color: "var(--text-primary)" }}>
                 {alert.agentName}
               </span>
-              <span style={{ color: "#94A3B8" }}>
+              <span style={{ color: "var(--text-muted)" }}>
                 {alert.alertLevel === "exceeded" ? "Budget exceeded" : "Warning"} —{" "}
                 {alert.budgetUtilization.toFixed(0)}% (${alert.costSpent.toFixed(2)}/${alert.costBudget.toFixed(2)})
               </span>
-              <span className="ml-auto text-xs" style={{ color: "#94A3B8" }}>
+              <span className="ml-auto text-xs" style={{ color: "var(--text-muted)" }}>
                 {new Date(alert.timestamp).toLocaleTimeString()}
               </span>
             </li>

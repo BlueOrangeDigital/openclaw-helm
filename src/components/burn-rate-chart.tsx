@@ -34,11 +34,11 @@ export function BurnRateChart({ initialData }: BurnRateChartProps) {
 
   return (
     <div
-      className="rounded-lg bg-white p-5"
-      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      className="rounded-lg p-5"
+      style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
     >
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-sm font-medium" style={{ color: "#94A3B8" }}>
+        <h3 className="text-sm font-medium" style={{ color: "var(--text-muted)" }}>
           Burn Rate
         </h3>
         <div className="flex gap-1">
@@ -49,8 +49,8 @@ export function BurnRateChart({ initialData }: BurnRateChartProps) {
               className="rounded px-3 py-1 text-xs font-medium"
               style={
                 period === p
-                  ? { background: "rgba(255,107,44,0.1)", color: "#FF6B2C" }
-                  : { color: "#94A3B8" }
+                  ? { background: "rgba(255,107,44,0.1)", color: "var(--accent)" }
+                  : { color: "var(--text-muted)" }
               }
             >
               {p.charAt(0).toUpperCase() + p.slice(1)}
@@ -60,15 +60,15 @@ export function BurnRateChart({ initialData }: BurnRateChartProps) {
       </div>
       <ResponsiveContainer width="100%" height={300}>
         <AreaChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(15,29,47,0.06)" />
-          <XAxis dataKey="date" tick={{ fontSize: 12, fill: "#94A3B8" }} />
-          <YAxis tick={{ fontSize: 12, fill: "#94A3B8" }} tickFormatter={(v) => `$${v}`} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-divider)" />
+          <XAxis dataKey="date" tick={{ fontSize: 12, fill: "var(--text-muted)" }} />
+          <YAxis tick={{ fontSize: 12, fill: "var(--text-muted)" }} tickFormatter={(v) => `$${v}`} />
           <Tooltip formatter={(value) => [`$${Number(value).toFixed(4)}`, "Cost"]} />
           <Area
             type="monotone"
             dataKey="cost"
-            stroke="#FF6B2C"
-            fill="#FF6B2C"
+            stroke="var(--accent)"
+            fill="var(--accent)"
             fillOpacity={0.08}
           />
         </AreaChart>

@@ -47,23 +47,23 @@ export default async function PersonaDetailPage({
         <Link
           href="/dashboard/personas"
           className="text-sm hover:underline"
-          style={{ color: "#FF6B2C" }}
+          style={{ color: "var(--accent)" }}
         >
           &larr; Back to Personas
         </Link>
         <h1
           className="mt-2 text-2xl font-bold"
-          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+          style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
         >
           {persona.name}
         </h1>
       </div>
 
       <div
-        className="mb-8 rounded-lg bg-white p-5"
-        style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+        className="mb-8 rounded-lg p-5"
+        style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       >
-        <h2 className="mb-4 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+        <h2 className="mb-4 text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
           Edit Persona
         </h2>
         <PersonaForm
@@ -78,8 +78,8 @@ export default async function PersonaDetailPage({
       </div>
 
       <div
-        className="mb-8 rounded-lg bg-white p-5"
-        style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+        className="mb-8 rounded-lg p-5"
+        style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       >
         <DriveSyncConfig
           personaId={persona.id}
@@ -103,26 +103,26 @@ export default async function PersonaDetailPage({
       </div>
 
       <div
-        className="rounded-lg bg-white p-5"
-        style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+        className="rounded-lg p-5"
+        style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       >
-        <h2 className="mb-4 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+        <h2 className="mb-4 text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
           Agent Instances
         </h2>
         {persona.agentInstances.length === 0 ? (
-          <p className="text-sm" style={{ color: "#94A3B8" }}>No agents for this persona.</p>
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>No agents for this persona.</p>
         ) : (
-          <ul style={{ borderColor: "rgba(15,29,47,0.06)" }} className="divide-y">
+          <ul style={{ borderColor: "var(--border-default)" }} className="divide-y">
             {persona.agentInstances.map((agent) => (
               <li key={agent.id} className="flex items-center justify-between py-3">
                 <Link
                   href={`/dashboard/agents/${agent.id}`}
                   className="text-sm font-medium hover:underline"
-                  style={{ color: "#FF6B2C" }}
+                  style={{ color: "var(--accent)" }}
                 >
                   {agent.workflowTemplate.name}
                 </Link>
-                <span className="text-xs" style={{ color: "#94A3B8" }}>{agent.state}</span>
+                <span className="text-xs" style={{ color: "var(--text-muted)" }}>{agent.state}</span>
               </li>
             ))}
           </ul>

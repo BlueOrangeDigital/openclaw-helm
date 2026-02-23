@@ -32,12 +32,12 @@ export function AgentCard({ agent }: AgentCardProps) {
 
   return (
     <div
-      className="rounded-lg bg-white p-5 transition-shadow hover:shadow-md"
-      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      className="rounded-lg p-5 transition-shadow hover:shadow-md"
+      style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
     >
       <Link href={`/dashboard/agents/${agent.id}`}>
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-semibold" style={{ color: "#0F1D2F" }}>
+          <h3 className="font-semibold" style={{ color: "var(--text-primary)" }}>
             {agent.persona.name}
           </h3>
           <span
@@ -47,10 +47,10 @@ export function AgentCard({ agent }: AgentCardProps) {
             {agent.state}
           </span>
         </div>
-        <p className="mb-3 text-sm" style={{ color: "#94A3B8" }}>
+        <p className="mb-3 text-sm" style={{ color: "var(--text-muted)" }}>
           {agent.workflowTemplate.name}
         </p>
-        <div className="mb-1 flex justify-between text-xs" style={{ color: "#94A3B8" }}>
+        <div className="mb-1 flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
           <span>Cost</span>
           <span>
             ${spent.toFixed(2)} / ${budget.toFixed(2)}
@@ -58,15 +58,15 @@ export function AgentCard({ agent }: AgentCardProps) {
         </div>
         <div
           className="h-2 w-full overflow-hidden rounded-full"
-          style={{ background: "rgba(15,29,47,0.06)" }}
+          style={{ background: "var(--bar-track)" }}
         >
           <div
             className="h-full rounded-full"
-            style={{ width: `${costPct}%`, background: "#FF6B2C" }}
+            style={{ width: `${costPct}%`, background: "var(--accent)" }}
           />
         </div>
         {agent.lastActivityAt && (
-          <p className="mt-3 text-xs" style={{ color: "#94A3B8" }}>
+          <p className="mt-3 text-xs" style={{ color: "var(--text-muted)" }}>
             Last active:{" "}
             {new Date(agent.lastActivityAt).toLocaleDateString()}
           </p>

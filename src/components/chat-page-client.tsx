@@ -71,18 +71,18 @@ export function ChatPageClient({
       <div className="flex flex-1 flex-col">
         <div
           className="flex items-center gap-2 px-4 py-3"
-          style={{ borderBottom: "1px solid rgba(15,29,47,0.08)" }}
+          style={{ borderBottom: "1px solid var(--border-default)" }}
         >
           <h2
             className="text-sm font-semibold"
-            style={{ color: "#0F1D2F" }}
+            style={{ color: "var(--text-primary)" }}
           >
             {personaName}
           </h2>
         </div>
         {loadingMessages ? (
           <div className="flex flex-1 items-center justify-center">
-            <p className="text-sm" style={{ color: "#94A3B8" }}>
+            <p className="text-sm" style={{ color: "var(--text-muted)" }}>
               Loading...
             </p>
           </div>

@@ -1,6 +1,93 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* ─── Theme Variables ─── */
+:root {
+  --bg-page: #F7F5F0;
+  --bg-card: #FFFFFF;
+  --bg-header: #FFFFFF;
+  --bg-sidebar: #0F1D2F;
+  --bg-hover: rgba(0, 0, 0, 0.05);
+  --bg-input: #FFFFFF;
+
+  --text-primary: #0F1D2F;
+  --text-secondary: #5A6B7F;
+  --text-muted: #94A3B8;
+  --text-on-sidebar: #94A3B8;
+
+  --border-default: rgba(15, 29, 47, 0.08);
+  --border-divider: rgba(15, 29, 47, 0.06);
+
+  --accent: #FF6B2C;
+  --accent-bg: rgba(255, 107, 44, 0.1);
+  --accent-border: rgba(255, 107, 44, 0.2);
+
+  --state-success-bg: rgba(22, 163, 74, 0.1);
+  --state-success: #16A34A;
+  --state-error-bg: rgba(220, 38, 38, 0.1);
+  --state-error: #DC2626;
+  --state-warning-bg: rgba(202, 138, 4, 0.1);
+  --state-warning: #CA8A04;
+
+  --shadow-dropdown: 0 4px 24px rgba(0, 0, 0, 0.08);
+  --bar-track: rgba(15, 29, 47, 0.06);
+
+  --bg-chat-user: #0F1D2F;
+  --text-chat-user: #FFFFFF;
+  --bg-chat-assistant: #FFFFFF;
+  --bg-chat-input: #FFFFFF;
+  --bg-code: #F1F5F9;
+  --border-subtle: rgba(15, 29, 47, 0.04);
+}
+
+[data-theme="dark"] {
+  --bg-page: #0B1121;
+  --bg-card: #111827;
+  --bg-header: #111827;
+  --bg-sidebar: #080E1A;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-input: #1A2236;
+
+  --text-primary: #E2E8F0;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --text-on-sidebar: #64748B;
+
+  --border-default: rgba(255, 255, 255, 0.08);
+  --border-divider: rgba(255, 255, 255, 0.05);
+
+  --accent: #FF6B2C;
+  --accent-bg: rgba(255, 107, 44, 0.12);
+  --accent-border: rgba(255, 107, 44, 0.25);
+
+  --state-success-bg: rgba(22, 163, 74, 0.15);
+  --state-success: #22C55E;
+  --state-error-bg: rgba(220, 38, 38, 0.15);
+  --state-error: #EF4444;
+  --state-warning-bg: rgba(202, 138, 4, 0.15);
+  --state-warning: #EAB308;
+
+  --shadow-dropdown: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --bar-track: rgba(255, 255, 255, 0.08);
+
+  --bg-chat-user: #1E3A5F;
+  --text-chat-user: #E2E8F0;
+  --bg-chat-assistant: #1A2236;
+  --bg-chat-input: #1A2236;
+  --bg-code: #0F172A;
+  --border-subtle: rgba(255, 255, 255, 0.04);
+}
+
+/* ─── Dark mode: bg-white override ─── */
+[data-theme="dark"] .bg-white {
+  background-color: var(--bg-card) !important;
+}
+
+/* ─── Dark mode: table row hover ─── */
+[data-theme="dark"] .hover\:bg-\[\#F7F5F0\]:hover {
+  background-color: var(--bg-hover) !important;
+}
+
 /* ─── Landing Page Animations ─── */
 @keyframes float-in {
   from { opacity: 0; transform: translateY(24px); }

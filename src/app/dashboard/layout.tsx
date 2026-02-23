@@ -25,7 +25,7 @@ export default async function DashboardLayout({
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header />
-        <main className="flex-1 overflow-y-auto p-6" style={{ background: "#F7F5F0" }}>
+        <main className="flex-1 overflow-y-auto p-6 transition-colors duration-300" style={{ background: "var(--bg-page)" }}>
           {children}
         </main>
       </div>

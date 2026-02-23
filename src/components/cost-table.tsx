@@ -58,22 +58,22 @@ export function CostTable({ title, data, columns }: CostTableProps) {
 
   return (
     <div
-      className="rounded-lg bg-white p-5"
-      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      className="rounded-lg p-5"
+      style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
     >
-      <h3 className="mb-3 text-sm font-medium" style={{ color: "#94A3B8" }}>
+      <h3 className="mb-3 text-sm font-medium" style={{ color: "var(--text-muted)" }}>
         {title}
       </h3>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr style={{ borderBottom: "1px solid rgba(15,29,47,0.06)" }}>
+            <tr style={{ borderBottom: "1px solid var(--border-divider)" }}>
               {columns.map((col) => (
                 <th
                   key={col.key}
                   onClick={() => handleSort(col.key)}
                   className="cursor-pointer px-3 py-2 font-medium"
-                  style={{ color: "#94A3B8" }}
+                  style={{ color: "var(--text-muted)" }}
                 >
                   {col.label}
                   {sortKey === col.key && (sortDir === "asc" ? " ↑" : " ↓")}
@@ -85,10 +85,10 @@ export function CostTable({ title, data, columns }: CostTableProps) {
             {sorted.map((row, i) => (
               <tr
                 key={i}
-                style={{ borderBottom: "1px solid rgba(15,29,47,0.04)" }}
+                style={{ borderBottom: "1px solid var(--border-subtle)" }}
               >
                 {columns.map((col) => (
-                  <td key={col.key} className="px-3 py-2" style={{ color: "#0F1D2F" }}>
+                  <td key={col.key} className="px-3 py-2" style={{ color: "var(--text-primary)" }}>
                     {formatValue(row[col.key], col.format)}
                   </td>
                 ))}
@@ -99,7 +99,7 @@ export function CostTable({ title, data, columns }: CostTableProps) {
                 <td
                   colSpan={columns.length}
                   className="px-3 py-4 text-center"
-                  style={{ color: "#94A3B8" }}
+                  style={{ color: "var(--text-muted)" }}
                 >
                   No data
                 </td>

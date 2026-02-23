@@ -38,8 +38,8 @@ describe("IntegrationCard", () => {
     renderCard({ status: "NOT_CONFIGURED" });
     const badge = screen.getByTestId("status-badge");
     expect(badge).toHaveTextContent("NOT_CONFIGURED");
-    expect(badge.style.background).toContain("rgba(15");
-    expect(badge.style.color).toBe("rgb(148, 163, 184)");
+    expect(badge.style.background).toBe("var(--border-divider)");
+    expect(badge.style.color).toBe("var(--text-muted)");
   });
 
   it("shows CONNECTED badge (green) when status is CONNECTED", () => {

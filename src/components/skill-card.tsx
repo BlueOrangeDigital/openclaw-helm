@@ -19,12 +19,12 @@ export interface SkillCardProps {
 
 const categoryStyles: Record<string, { bg: string; color: string }> = {
   RESEARCH: { bg: "rgba(147,51,234,0.1)", color: "#9333EA" },
-  OUTREACH: { bg: "rgba(255,107,44,0.1)", color: "#FF6B2C" },
+  OUTREACH: { bg: "rgba(255,107,44,0.1)", color: "var(--accent)" },
   CONTENT: { bg: "rgba(22,163,74,0.1)", color: "#16A34A" },
   CRM: { bg: "rgba(234,88,12,0.1)", color: "#EA580C" },
   ANALYTICS: { bg: "rgba(79,70,229,0.1)", color: "#4F46E5" },
   MONITORING: { bg: "rgba(202,138,4,0.1)", color: "#CA8A04" },
-  OTHER: { bg: "rgba(15,29,47,0.06)", color: "#94A3B8" },
+  OTHER: { bg: "var(--border-divider)", color: "var(--text-muted)" },
 };
 
 export function SkillCard({ skill, isAdmin }: SkillCardProps) {
@@ -53,12 +53,12 @@ export function SkillCard({ skill, isAdmin }: SkillCardProps) {
 
   return (
     <div
-      className="rounded-lg bg-white p-5 transition-shadow hover:shadow-md"
-      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      className="rounded-lg p-5 transition-shadow hover:shadow-md"
+      style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       data-testid="skill-card"
     >
       <div className="flex items-start justify-between">
-        <h3 className="font-semibold" style={{ color: "#0F1D2F" }}>
+        <h3 className="font-semibold" style={{ color: "var(--text-primary)" }}>
           {skill.name}
         </h3>
         <span
@@ -70,11 +70,11 @@ export function SkillCard({ skill, isAdmin }: SkillCardProps) {
         </span>
       </div>
 
-      <p className="mt-2 text-sm" style={{ color: "#94A3B8" }}>
+      <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>
         {skill.description}
       </p>
 
-      <p className="mt-3 text-xs" style={{ color: "#94A3B8" }} data-testid="tool-count">
+      <p className="mt-3 text-xs" style={{ color: "var(--text-muted)" }} data-testid="tool-count">
         {toolCount} {toolCount === 1 ? "tool" : "tools"}
       </p>
 
@@ -83,7 +83,7 @@ export function SkillCard({ skill, isAdmin }: SkillCardProps) {
           <Link
             href={`/dashboard/skills/${skill.id}/edit`}
             className="text-sm font-medium"
-            style={{ color: "#FF6B2C" }}
+            style={{ color: "var(--accent)" }}
             data-testid="edit-link"
           >
             Edit

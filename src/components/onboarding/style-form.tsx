@@ -42,7 +42,7 @@ export function StyleForm() {
 
   const selectClass =
     "mt-1 block w-full rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
-  const selectStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
+  const selectStyle = { border: "1px solid var(--border-default)", color: "var(--text-primary)" };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -52,7 +52,7 @@ export function StyleForm() {
         </p>
       )}
       <div>
-        <label htmlFor="tone" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+        <label htmlFor="tone" className="block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
           Tone
         </label>
         <select
@@ -71,7 +71,7 @@ export function StyleForm() {
         </select>
       </div>
       <fieldset>
-        <legend className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+        <legend className="block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
           Formality Level
         </legend>
         <div className="mt-2 space-y-2">
@@ -83,9 +83,9 @@ export function StyleForm() {
                 value={opt}
                 checked={formalityLevel === opt}
                 onChange={(e) => setFormalityLevel(e.target.value)}
-                style={{ accentColor: "#FF6B2C" }}
+                style={{ accentColor: "var(--accent)" }}
               />
-              <span className="text-sm" style={{ color: "#0F1D2F" }}>
+              <span className="text-sm" style={{ color: "var(--text-primary)" }}>
                 {opt.charAt(0).toUpperCase() + opt.slice(1)}
               </span>
             </label>
@@ -93,7 +93,7 @@ export function StyleForm() {
         </div>
       </fieldset>
       <div>
-        <label htmlFor="signOff" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+        <label htmlFor="signOff" className="block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
           Preferred Sign-Off
         </label>
         <input
@@ -112,7 +112,7 @@ export function StyleForm() {
           type="button"
           onClick={() => router.push("/onboarding/writing")}
           className="text-sm"
-          style={{ color: "#94A3B8" }}
+          style={{ color: "var(--text-muted)" }}
         >
           Skip for now
         </button>
@@ -120,7 +120,7 @@ export function StyleForm() {
           type="submit"
           disabled={saving}
           className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          style={{ background: "#FF6B2C" }}
+          style={{ background: "var(--accent)" }}
         >
           {saving ? "Saving..." : "Next"}
         </button>

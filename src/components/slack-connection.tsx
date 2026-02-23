@@ -85,12 +85,12 @@ export function SlackConnection({ personaId, slackApp }: SlackConnectionProps) {
 
   return (
     <div
-      className="rounded-lg bg-white p-5"
-      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      className="rounded-lg p-5"
+      style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       data-testid="slack-connection"
     >
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+        <h2 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
           Slack Connection
         </h2>
         {s && (
@@ -116,7 +116,7 @@ export function SlackConnection({ personaId, slackApp }: SlackConnectionProps) {
 
       {!slackApp && (
         <div>
-          <p className="mb-3 text-sm" style={{ color: "#94A3B8" }}>
+          <p className="mb-3 text-sm" style={{ color: "var(--text-muted)" }}>
             Connect this persona to Slack to enable automatic channel creation and messaging.
           </p>
           <button
@@ -124,7 +124,7 @@ export function SlackConnection({ personaId, slackApp }: SlackConnectionProps) {
             onClick={handleConnect}
             disabled={connecting}
             className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-            style={{ background: "#FF6B2C" }}
+            style={{ background: "var(--accent)" }}
             data-testid="connect-slack-button"
           >
             {connecting ? "Connecting..." : "Connect to Slack"}
@@ -134,7 +134,7 @@ export function SlackConnection({ personaId, slackApp }: SlackConnectionProps) {
 
       {status === "PENDING_INSTALL" && (
         <div>
-          <p className="mb-3 text-sm" style={{ color: "#94A3B8" }}>
+          <p className="mb-3 text-sm" style={{ color: "var(--text-muted)" }}>
             Slack app created but installation is not yet complete. Click below to finish the OAuth installation.
           </p>
           <button
@@ -142,7 +142,7 @@ export function SlackConnection({ personaId, slackApp }: SlackConnectionProps) {
             onClick={handleCompleteInstall}
             disabled={connecting}
             className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-            style={{ background: "#FF6B2C" }}
+            style={{ background: "var(--accent)" }}
             data-testid="complete-install-button"
           >
             {connecting ? "Loading..." : "Complete Installation"}
@@ -153,12 +153,12 @@ export function SlackConnection({ personaId, slackApp }: SlackConnectionProps) {
       {status === "ACTIVE" && slackApp && (
         <div className="space-y-2" data-testid="slack-active-info">
           {slackApp.channelName && (
-            <p className="text-sm" style={{ color: "#0F1D2F" }}>
+            <p className="text-sm" style={{ color: "var(--text-primary)" }}>
               Channel: <span className="font-medium">#{slackApp.channelName}</span>
             </p>
           )}
           {slackApp.botUserId && (
-            <p className="text-sm" style={{ color: "#94A3B8" }}>
+            <p className="text-sm" style={{ color: "var(--text-muted)" }}>
               Bot User ID: {slackApp.botUserId}
             </p>
           )}
@@ -167,7 +167,7 @@ export function SlackConnection({ personaId, slackApp }: SlackConnectionProps) {
 
       {status === "FAILED" && slackApp && (
         <div>
-          <p className="mb-3 text-sm" style={{ color: "#94A3B8" }}>
+          <p className="mb-3 text-sm" style={{ color: "var(--text-muted)" }}>
             The Slack app installation failed. Try connecting again.
           </p>
           <button
@@ -175,7 +175,7 @@ export function SlackConnection({ personaId, slackApp }: SlackConnectionProps) {
             onClick={handleConnect}
             disabled={connecting}
             className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-            style={{ background: "#FF6B2C" }}
+            style={{ background: "var(--accent)" }}
             data-testid="reconnect-slack-button"
           >
             {connecting ? "Connecting..." : "Reconnect to Slack"}

@@ -33,8 +33,8 @@ export function Sidebar() {
 
   return (
     <aside
-      className="flex h-screen w-64 flex-col"
-      style={{ background: "#0F1D2F" }}
+      className="flex h-screen w-64 flex-col transition-colors duration-300"
+      style={{ background: "var(--bg-sidebar)" }}
     >
       {/* Logo */}
       <Link

@@ -39,7 +39,7 @@ export function AgentCardActions({ agentId, state }: AgentCardActionsProps) {
       <Link
         href={`/dashboard/agents/${agentId}/chat`}
         className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-white transition-colors hover:brightness-110"
-        style={{ background: "#FF6B2C" }}
+        style={{ background: "var(--accent)" }}
         onClick={(e) => e.stopPropagation()}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -51,9 +51,9 @@ export function AgentCardActions({ agentId, state }: AgentCardActionsProps) {
         <button
           onClick={toggleState}
           disabled={loading}
-          className="flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-gray-50 disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50"
           style={{
-            borderColor: "rgba(15,29,47,0.12)",
+            borderColor: "var(--border-default)",
             color: canPause ? "#CA8A04" : "#16A34A",
           }}
         >

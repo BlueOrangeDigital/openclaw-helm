@@ -24,17 +24,17 @@ export function ConversationSidebar({
 }: ConversationSidebarProps) {
   return (
     <div
-      className="flex h-full w-64 flex-col bg-white"
-      style={{ borderRight: "1px solid rgba(15,29,47,0.08)" }}
+      className="flex h-full w-64 flex-col"
+      style={{ background: "var(--bg-card)", borderRight: "1px solid var(--border-default)" }}
     >
-      <div className="p-3" style={{ borderBottom: "1px solid rgba(15,29,47,0.08)" }}>
+      <div className="p-3" style={{ borderBottom: "1px solid var(--border-default)" }}>
         <button
           type="button"
           onClick={onNew}
           className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium"
           style={{
-            border: "1px solid rgba(15,29,47,0.15)",
-            color: "#0F1D2F",
+            border: "1px solid var(--border-default)",
+            color: "var(--text-primary)",
           }}
         >
           <Plus className="h-4 w-4" />
@@ -43,7 +43,7 @@ export function ConversationSidebar({
       </div>
       <div className="flex-1 overflow-y-auto">
         {conversations.length === 0 ? (
-          <p className="p-4 text-center text-xs" style={{ color: "#94A3B8" }}>
+          <p className="p-4 text-center text-xs" style={{ color: "var(--text-muted)" }}>
             No conversations yet
           </p>
         ) : (
@@ -56,8 +56,8 @@ export function ConversationSidebar({
                   className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm"
                   style={
                     activeId === conv.id
-                      ? { background: "rgba(255,107,44,0.08)", color: "#FF6B2C" }
-                      : { color: "#0F1D2F" }
+                      ? { background: "rgba(255,107,44,0.08)", color: "var(--accent)" }
+                      : { color: "var(--text-primary)" }
                   }
                 >
                   <MessageSquare className="h-4 w-4 shrink-0" />

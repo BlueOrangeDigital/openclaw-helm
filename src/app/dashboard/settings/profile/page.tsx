@@ -5,7 +5,7 @@ export default function ProfileSettingsPage() {
     <div className="mx-auto max-w-2xl">
       <h1
         className="mb-6 text-2xl font-bold"
-        style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+        style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
       >
         Profile Settings
       </h1>

@@ -137,20 +137,20 @@ export function WorkflowBuilder({
 
   const inputClass =
     "w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
-  const inputStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
+  const inputStyle = { border: "1px solid var(--border-default)", color: "var(--text-primary)" };
 
   return (
     <div>
       <h1
         className="mb-6 text-2xl font-bold"
-        style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+        style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
       >
         {existingWorkflow ? "Edit Workflow" : "New Workflow"}
       </h1>
 
       <div className="mb-6 space-y-4">
         <div>
-          <label htmlFor="workflow-name" className="mb-1 block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          <label htmlFor="workflow-name" className="mb-1 block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
             Name
           </label>
           <input
@@ -164,7 +164,7 @@ export function WorkflowBuilder({
           />
         </div>
         <div>
-          <label htmlFor="workflow-description" className="mb-1 block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          <label htmlFor="workflow-description" className="mb-1 block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
             Description
           </label>
           <input
@@ -190,10 +190,10 @@ export function WorkflowBuilder({
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div
-          className="rounded-lg bg-white p-4"
-          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+          className="rounded-lg p-4"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
         >
-          <h2 className="mb-3 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+          <h2 className="mb-3 text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
             Available Skills
           </h2>
           <input
@@ -212,15 +212,15 @@ export function WorkflowBuilder({
                   type="button"
                   onClick={() => addSkill(skill)}
                   className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-[#F7F5F0]"
-                  style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+                  style={{ border: "1px solid var(--border-default)" }}
                   data-testid={`add-skill-${skill.id}`}
                 >
-                  <span className="font-medium" style={{ color: "#0F1D2F" }}>
+                  <span className="font-medium" style={{ color: "var(--text-primary)" }}>
                     {skill.name}
                   </span>
                   <span
                     className="rounded-full px-2 py-0.5 text-xs"
-                    style={{ background: "rgba(15,29,47,0.06)", color: "#94A3B8" }}
+                    style={{ background: "var(--border-divider)", color: "var(--text-muted)" }}
                   >
                     {skill.category}
                   </span>
@@ -228,7 +228,7 @@ export function WorkflowBuilder({
               </li>
             ))}
             {filteredSkills.length === 0 && (
-              <li className="text-sm" style={{ color: "#94A3B8" }}>
+              <li className="text-sm" style={{ color: "var(--text-muted)" }}>
                 No skills found.
               </li>
             )}
@@ -236,14 +236,14 @@ export function WorkflowBuilder({
         </div>
 
         <div
-          className="rounded-lg bg-white p-4"
-          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+          className="rounded-lg p-4"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
         >
-          <h2 className="mb-3 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+          <h2 className="mb-3 text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
             Pipeline
           </h2>
           {pipeline.length === 0 ? (
-            <p className="text-sm" style={{ color: "#94A3B8" }} data-testid="empty-pipeline">
+            <p className="text-sm" style={{ color: "var(--text-muted)" }} data-testid="empty-pipeline">
               No skills added yet. Click a skill to add it.
             </p>
           ) : (
@@ -252,19 +252,19 @@ export function WorkflowBuilder({
                 <li
                   key={`${item.skillId}-${index}`}
                   className="flex items-center justify-between rounded-md px-3 py-2"
-                  style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+                  style={{ border: "1px solid var(--border-default)" }}
                   data-testid={`pipeline-item-${index}`}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium" style={{ color: "#94A3B8" }}>
+                    <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
                       {index + 1}.
                     </span>
-                    <span className="text-sm font-medium" style={{ color: "#0F1D2F" }}>
+                    <span className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
                       {item.name}
                     </span>
                     <span
                       className="rounded-full px-2 py-0.5 text-xs"
-                      style={{ background: "rgba(15,29,47,0.06)", color: "#94A3B8" }}
+                      style={{ background: "var(--border-divider)", color: "var(--text-muted)" }}
                     >
                       {item.category}
                     </span>
@@ -275,7 +275,7 @@ export function WorkflowBuilder({
                       onClick={() => moveUp(index)}
                       disabled={index === 0}
                       className="rounded px-1.5 py-0.5 text-xs disabled:opacity-30"
-                      style={{ color: "#94A3B8" }}
+                      style={{ color: "var(--text-muted)" }}
                       aria-label={`Move ${item.name} up`}
                     >
                       Up
@@ -285,7 +285,7 @@ export function WorkflowBuilder({
                       onClick={() => moveDown(index)}
                       disabled={index === pipeline.length - 1}
                       className="rounded px-1.5 py-0.5 text-xs disabled:opacity-30"
-                      style={{ color: "#94A3B8" }}
+                      style={{ color: "var(--text-muted)" }}
                       aria-label={`Move ${item.name} down`}
                     >
                       Down
@@ -313,7 +313,7 @@ export function WorkflowBuilder({
           onClick={handleSave}
           disabled={saving}
           className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          style={{ background: "#FF6B2C" }}
+          style={{ background: "var(--accent)" }}
         >
           {saving ? "Saving..." : "Save Workflow"}
         </button>

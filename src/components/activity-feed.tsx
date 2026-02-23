@@ -23,21 +23,21 @@ interface AuditEntry {
 export function ActivityFeed({ entries }: { entries: AuditEntry[] }) {
   if (entries.length === 0) {
     return (
-      <p className="py-4 text-center text-sm" style={{ color: "#94A3B8" }}>
+      <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>
         No recent activity
       </p>
     );
   }
 
   return (
-    <ul className="divide-y" style={{ borderColor: "rgba(15,29,47,0.06)" }}>
+    <ul className="divide-y" style={{ borderColor: "var(--border-divider)" }}>
       {entries.map((entry) => (
         <li key={entry.id} className="flex items-start gap-3 py-3">
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium" style={{ color: "#0F1D2F" }}>
+            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
               {entry.action}
             </p>
-            <p className="truncate text-xs" style={{ color: "#94A3B8" }}>
+            <p className="truncate text-xs" style={{ color: "var(--text-muted)" }}>
               {entry.resourceType}/{entry.resourceId}
             </p>
           </div>
@@ -46,13 +46,13 @@ export function ActivityFeed({ entries }: { entries: AuditEntry[] }) {
               className="inline-block rounded-full px-2 py-0.5 text-xs font-medium"
               style={
                 entry.outcome === "success"
-                  ? { background: "rgba(22,163,74,0.1)", color: "#16A34A" }
-                  : { background: "rgba(220,38,38,0.1)", color: "#DC2626" }
+                  ? { background: "var(--state-success-bg)", color: "var(--state-success)" }
+                  : { background: "var(--state-error-bg)", color: "var(--state-error)" }
               }
             >
               {entry.outcome}
             </span>
-            <p className="mt-1 text-xs" style={{ color: "#94A3B8" }}>
+            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
               {timeAgo(new Date(entry.timestamp))}
             </p>
           </div>

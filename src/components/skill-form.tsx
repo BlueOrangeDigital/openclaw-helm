@@ -99,7 +99,7 @@ export function SkillForm({ availableTools, skill }: SkillFormProps) {
 
   const inputClass =
     "w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]";
-  const inputStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
+  const inputStyle = { border: "1px solid var(--border-default)", color: "var(--text-primary)" };
 
   return (
     <form onSubmit={handleSubmit} className="max-w-lg space-y-5" data-testid="skill-form">
@@ -114,7 +114,7 @@ export function SkillForm({ availableTools, skill }: SkillFormProps) {
       )}
 
       <div>
-        <label htmlFor="name" className="mb-1 block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+        <label htmlFor="name" className="mb-1 block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
           Name
         </label>
         <input
@@ -132,7 +132,7 @@ export function SkillForm({ availableTools, skill }: SkillFormProps) {
       </div>
 
       <div>
-        <label htmlFor="description" className="mb-1 block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+        <label htmlFor="description" className="mb-1 block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
           Description
         </label>
         <textarea
@@ -150,7 +150,7 @@ export function SkillForm({ availableTools, skill }: SkillFormProps) {
       </div>
 
       <div>
-        <label htmlFor="category" className="mb-1 block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+        <label htmlFor="category" className="mb-1 block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
           Category
         </label>
         <select
@@ -169,33 +169,33 @@ export function SkillForm({ availableTools, skill }: SkillFormProps) {
       </div>
 
       <div>
-        <span className="mb-1 block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+        <span className="mb-1 block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
           Tools
         </span>
         <div
           className="max-h-48 space-y-1 overflow-y-auto rounded-md p-3"
-          style={{ border: "1px solid rgba(15,29,47,0.15)" }}
+          style={{ border: "1px solid var(--border-default)" }}
         >
           {availableTools.length === 0 ? (
-            <p className="text-sm" style={{ color: "#94A3B8" }}>No tools available</p>
+            <p className="text-sm" style={{ color: "var(--text-muted)" }}>No tools available</p>
           ) : (
             availableTools.map((tool) => (
               <label
                 key={tool.ref}
                 className="flex items-center gap-2 text-sm"
-                style={{ color: "#0F1D2F" }}
+                style={{ color: "var(--text-primary)" }}
               >
                 <input
                   type="checkbox"
                   checked={selectedTools.includes(tool.ref)}
                   onChange={() => toggleTool(tool.ref)}
                   className="rounded"
-                  style={{ borderColor: "rgba(15,29,47,0.2)" }}
+                  style={{ borderColor: "var(--border-default)" }}
                   data-testid={`tool-checkbox-${tool.ref}`}
                 />
                 <span>{tool.ref}</span>
                 {tool.description && (
-                  <span className="text-xs" style={{ color: "#94A3B8" }}>
+                  <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                     - {tool.description}
                   </span>
                 )}
@@ -210,10 +210,10 @@ export function SkillForm({ availableTools, skill }: SkillFormProps) {
 
       <div>
         <div className="mb-1 flex items-center justify-between">
-          <label htmlFor="promptTemplate" className="block text-sm font-medium" style={{ color: "#0F1D2F" }}>
+          <label htmlFor="promptTemplate" className="block text-sm font-medium" style={{ color: "var(--text-primary)" }}>
             Prompt Template
           </label>
-          <span className="text-xs" style={{ color: "#94A3B8" }} data-testid="char-count">
+          <span className="text-xs" style={{ color: "var(--text-muted)" }} data-testid="char-count">
             {promptTemplate.length}/10000
           </span>
         </div>
@@ -236,7 +236,7 @@ export function SkillForm({ availableTools, skill }: SkillFormProps) {
         type="submit"
         disabled={loading}
         className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-        style={{ background: "#FF6B2C" }}
+        style={{ background: "var(--accent)" }}
         data-testid="submit-button"
       >
         {loading ? "Saving..." : isEdit ? "Update Skill" : "Create Skill"}

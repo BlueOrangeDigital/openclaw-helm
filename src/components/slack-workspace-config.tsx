@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 
 const statusStyles: Record<string, { bg: string; color: string; label: string }> = {
   connected: { bg: "rgba(22,163,74,0.1)", color: "#16A34A", label: "Connected" },
-  not_configured: { bg: "rgba(15,29,47,0.06)", color: "#94A3B8", label: "Not Configured" },
+  not_configured: { bg: "var(--border-divider)", color: "var(--text-muted)", label: "Not Configured" },
   error: { bg: "rgba(220,38,38,0.1)", color: "#DC2626", label: "Error" },
 };
 
@@ -79,12 +79,12 @@ export function SlackWorkspaceConfig() {
 
   return (
     <div
-      className="rounded-lg bg-white p-5"
-      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      className="rounded-lg p-5"
+      style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
       data-testid="slack-workspace-config"
     >
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold" style={{ color: "#0F1D2F" }}>
+        <h2 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
           Slack Workspace Configuration
         </h2>
         <span
@@ -96,13 +96,13 @@ export function SlackWorkspaceConfig() {
         </span>
       </div>
 
-      <p className="mb-4 text-sm" style={{ color: "#94A3B8" }}>
+      <p className="mb-4 text-sm" style={{ color: "var(--text-muted)" }}>
         Configure your Slack workspace tokens to enable per-persona Slack app creation.
         This is required before connecting personas to Slack.
       </p>
 
       {loading ? (
-        <p className="text-sm" style={{ color: "#94A3B8" }}>Loading...</p>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading...</p>
       ) : (
         <>
           {isConfigured && workspaceStatus.workspaceName && (
@@ -130,7 +130,7 @@ export function SlackWorkspaceConfig() {
               <label
                 htmlFor="configToken"
                 className="mb-1 block text-sm font-medium"
-                style={{ color: "#0F1D2F" }}
+                style={{ color: "var(--text-primary)" }}
               >
                 Access Token
               </label>
@@ -141,7 +141,7 @@ export function SlackWorkspaceConfig() {
                 required={!isConfigured}
                 placeholder={isConfigured ? "Leave blank to keep existing" : undefined}
                 className="w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]"
-                style={{ border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" }}
+                style={{ border: "1px solid var(--border-default)", color: "var(--text-primary)" }}
               />
             </div>
 
@@ -149,7 +149,7 @@ export function SlackWorkspaceConfig() {
               <label
                 htmlFor="refreshToken"
                 className="mb-1 block text-sm font-medium"
-                style={{ color: "#0F1D2F" }}
+                style={{ color: "var(--text-primary)" }}
               >
                 Refresh Token
               </label>
@@ -160,7 +160,7 @@ export function SlackWorkspaceConfig() {
                 required={!isConfigured}
                 placeholder={isConfigured ? "Leave blank to keep existing" : undefined}
                 className="w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]"
-                style={{ border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" }}
+                style={{ border: "1px solid var(--border-default)", color: "var(--text-primary)" }}
               />
             </div>
 
@@ -168,7 +168,7 @@ export function SlackWorkspaceConfig() {
               type="submit"
               disabled={saving}
               className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-              style={{ background: "#FF6B2C" }}
+              style={{ background: "var(--accent)" }}
             >
               {saving ? "Saving..." : isConfigured ? "Update Configuration" : "Save Configuration"}
             </button>

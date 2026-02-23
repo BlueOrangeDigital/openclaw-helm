@@ -40,7 +40,7 @@ export function WritingChat() {
     }
   }
 
-  const inputStyle = { border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" };
+  const inputStyle = { border: "1px solid var(--border-default)", color: "var(--text-primary)" };
 
   return (
     <div className="space-y-4">
@@ -51,7 +51,7 @@ export function WritingChat() {
       )}
       {!summary ? (
         <>
-          <p className="text-sm" style={{ color: "#64748B" }}>
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             Paste 1-5 writing samples below, separated by a line containing only <code style={{ background: "rgba(15,29,47,0.06)", padding: "1px 4px", borderRadius: "3px" }}>---</code>.
           </p>
           <textarea
@@ -68,7 +68,7 @@ export function WritingChat() {
               type="button"
               onClick={() => router.push("/onboarding/complete")}
               className="text-sm"
-              style={{ color: "#94A3B8" }}
+              style={{ color: "var(--text-muted)" }}
             >
               Skip for now
             </button>
@@ -77,7 +77,7 @@ export function WritingChat() {
               onClick={handleAnalyze}
               disabled={loading}
               className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-              style={{ background: "#FF6B2C" }}
+              style={{ background: "var(--accent)" }}
             >
               {loading ? "Analyzing..." : "Analyze My Style"}
             </button>
@@ -87,12 +87,12 @@ export function WritingChat() {
         <>
           <div
             className="rounded-md p-4"
-            style={{ background: "#F7F5F0", border: "1px solid rgba(15,29,47,0.08)" }}
+            style={{ background: "var(--bg-page)", border: "1px solid var(--border-default)" }}
           >
-            <h3 className="text-sm font-medium" style={{ color: "#0F1D2F" }}>
+            <h3 className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
               Your Writing Style
             </h3>
-            <p className="mt-1 text-sm" style={{ color: "#64748B" }}>
+            <p className="mt-1 text-sm" style={{ color: "var(--text-secondary)" }}>
               {summary}
             </p>
           </div>
@@ -101,7 +101,7 @@ export function WritingChat() {
               type="button"
               onClick={() => setSummary(null)}
               className="text-sm"
-              style={{ color: "#94A3B8" }}
+              style={{ color: "var(--text-muted)" }}
             >
               Try Again
             </button>
@@ -109,7 +109,7 @@ export function WritingChat() {
               type="button"
               onClick={() => router.push("/onboarding/complete")}
               className="rounded-md px-4 py-2 text-sm font-medium text-white"
-              style={{ background: "#FF6B2C" }}
+              style={{ background: "var(--accent)" }}
             >
               Looks Good!
             </button>

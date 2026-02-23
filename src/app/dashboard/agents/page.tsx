@@ -21,21 +21,21 @@ export default async function AgentsPage() {
       <div className="mb-6 flex items-center justify-between">
         <h1
           className="text-2xl font-bold"
-          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+          style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
         >
           Agents
         </h1>
         <Link
           href="/dashboard/agents/new"
           className="rounded-md px-4 py-2 text-sm font-medium text-white"
-          style={{ background: "#FF6B2C" }}
+          style={{ background: "var(--accent)" }}
         >
           New Agent
         </Link>
       </div>
 
       {agents.length === 0 ? (
-        <p className="text-sm" style={{ color: "#94A3B8" }}>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           No agents found.
         </p>
       ) : (

@@ -14,14 +14,14 @@ export default async function WorkflowsPage() {
     orderBy: { createdAt: "desc" },
   });
 
-  const thStyle = { color: "#94A3B8" };
+  const thStyle = { color: "var(--text-muted)" };
 
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
         <h1
           className="text-2xl font-bold"
-          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+          style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
         >
           Workflows
         </h1>
@@ -29,7 +29,7 @@ export default async function WorkflowsPage() {
           <Link
             href="/dashboard/workflows/new"
             className="rounded-md px-4 py-2 text-sm font-medium text-white"
-            style={{ background: "#FF6B2C" }}
+            style={{ background: "var(--accent)" }}
           >
             Create Workflow
           </Link>
@@ -37,16 +37,16 @@ export default async function WorkflowsPage() {
       </div>
 
       {workflows.length === 0 ? (
-        <p className="text-sm" style={{ color: "#94A3B8" }}>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           No workflows found.
         </p>
       ) : (
         <div
-          className="overflow-hidden rounded-lg bg-white"
-          style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+          className="overflow-hidden rounded-lg"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}
         >
           <table className="min-w-full">
-            <thead style={{ borderBottom: "1px solid rgba(15,29,47,0.06)" }}>
+            <thead style={{ borderBottom: "1px solid var(--border-divider)" }}>
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Name</th>
                 <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style={thStyle}>Skills</th>
@@ -60,25 +60,25 @@ export default async function WorkflowsPage() {
                 <tr
                   key={workflow.id}
                   className="hover:bg-[#F7F5F0]"
-                  style={{ borderBottom: "1px solid rgba(15,29,47,0.04)" }}
+                  style={{ borderBottom: "1px solid var(--border-subtle)" }}
                 >
-                  <td className="whitespace-nowrap px-6 py-4 text-sm font-medium" style={{ color: "#0F1D2F" }}>
+                  <td className="whitespace-nowrap px-6 py-4 text-sm font-medium" style={{ color: "var(--text-primary)" }}>
                     {workflow.name}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm" style={{ color: "#94A3B8" }}>
+                  <td className="whitespace-nowrap px-6 py-4 text-sm" style={{ color: "var(--text-muted)" }}>
                     {workflow._count.workflowSkills}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm" style={{ color: "#94A3B8" }}>
+                  <td className="whitespace-nowrap px-6 py-4 text-sm" style={{ color: "var(--text-muted)" }}>
                     v{workflow.version}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm" style={{ color: "#94A3B8" }}>
+                  <td className="whitespace-nowrap px-6 py-4 text-sm" style={{ color: "var(--text-muted)" }}>
                     {workflow.createdBy.name ?? "Unknown"}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm">
                     <Link
                       href={`/dashboard/workflows/${workflow.id}/edit`}
                       className="font-medium"
-                      style={{ color: "#FF6B2C" }}
+                      style={{ color: "var(--accent)" }}
                     >
                       Edit
                     </Link>

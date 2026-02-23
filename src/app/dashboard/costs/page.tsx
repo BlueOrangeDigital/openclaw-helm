@@ -85,11 +85,11 @@ export default async function CostsPage() {
       <div className="mb-6">
         <h1
           className="text-2xl font-bold"
-          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+          style={{ fontFamily: "'Syne', sans-serif", color: "var(--text-primary)" }}
         >
           Costs
         </h1>
-        <p className="text-sm" style={{ color: "#94A3B8" }}>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           {isAdmin
             ? "Organization-wide cost overview"
             : "Your agent cost overview"}
