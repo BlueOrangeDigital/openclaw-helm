@@ -19,7 +19,10 @@ describe("createDefaultRegistry", () => {
     expect(available).toContain("asana");
     expect(available).toContain("claude-code");
     expect(available).toContain("web-research");
-    expect(available).toHaveLength(8);
+    expect(available).toContain("luma");
+    expect(available).toContain("zest");
+    expect(available).toContain("sanity");
+    expect(available).toHaveLength(11);
   });
 
   it("each adapter can be retrieved by name", () => {
@@ -33,6 +36,9 @@ describe("createDefaultRegistry", () => {
     expect(registry.getAdapter("asana").name).toBe("asana");
     expect(registry.getAdapter("claude-code").name).toBe("claude-code");
     expect(registry.getAdapter("web-research").name).toBe("web-research");
+    expect(registry.getAdapter("luma").name).toBe("luma");
+    expect(registry.getAdapter("zest").name).toBe("zest");
+    expect(registry.getAdapter("sanity").name).toBe("sanity");
   });
 
   it("each adapter exposes tools", () => {

@@ -7,6 +7,9 @@ import { AsanaAdapter } from "./asana/adapter";
 import { ClaudeCodeAdapter } from "./claude-code/adapter";
 import { GoogleAnalyticsAdapter } from "./google-analytics/adapter";
 import { WebResearchAdapter } from "./web-research/adapter";
+import { LumaAdapter } from "./luma/adapter";
+import { ZestAdapter } from "./zest/adapter";
+import { SanityAdapter } from "./sanity/adapter";
 
 export function createDefaultRegistry(): MCPRegistry {
   const registry = new MCPRegistry();
@@ -20,6 +23,9 @@ export function createDefaultRegistry(): MCPRegistry {
     new AsanaAdapter(),
     new ClaudeCodeAdapter(),
     new WebResearchAdapter(),
+    new LumaAdapter(),
+    new ZestAdapter(),
+    new SanityAdapter(),
   ];
 
   for (const adapter of adapters) {
