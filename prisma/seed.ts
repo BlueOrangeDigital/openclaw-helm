@@ -3,8 +3,8 @@ import { WorkflowDefinitionResolver } from "../src/server/services/workflow-defi
 import {
   CAMPAIGN_STRATEGY_PROMPT,
   ICP_RESEARCH_PROMPT,
-  ASSET_CREATION_PROMPT,
-  LANDING_PAGE_DEPLOY_PROMPT,
+  ASSET_PLANNING_PROMPT,
+  ASSET_DEPLOYMENT_PROMPT,
   HUBSPOT_LOAD_PROMPT,
   SEQUENCE_COPY_PROMPT,
   CAMPAIGN_LAUNCH_PROMPT,
@@ -56,20 +56,32 @@ async function main() {
       approvalDefault: { type: "BINARY", approverRoles: ["OWNER"] },
     },
     {
-      name: "asset_creation",
-      description: "Generate campaign assets in BOD voice: email templates (3 variants x 2 audiences), landing page copy, LinkedIn ads, and social posts",
+      name: "asset_planning",
+      description: "Read the touchpoint manifest from campaign_strategy and ICP data from icp_research. Generate all campaign content as structured JSON (emails, one-pager briefs, landing page copy, blog posts, webinar details, social posts).",
       category: "CONTENT" as const,
-      tools: ["web-research.search", "claude-code.generateAsset", "google.createDoc"],
-      promptTemplate: ASSET_CREATION_PROMPT,
+      tools: ["web-research.search"],
+      promptTemplate: ASSET_PLANNING_PROMPT,
       approvalDefault: { type: "COLLABORATIVE", approverRoles: ["OWNER"] },
     },
     {
-      name: "landing_page_deploy",
-      description: "Produce deployment-ready landing page spec with copy, page structure, GA4 event tracking, UTM parameters, A/B test plan, and QA checklist",
+      name: "asset_deployment",
+      description: "Create all campaign assets in external systems: Luma events, Sanity CMS pages/posts, Zest one-pagers. Store all URLs and references in stageContext.",
       category: "CONTENT" as const,
-      tools: ["claude-code.deployLandingPage", "google-analytics.getPageMetrics"],
-      promptTemplate: LANDING_PAGE_DEPLOY_PROMPT,
-      approvalDefault: { type: "BINARY", approverRoles: ["OWNER", "ADMIN"] },
+      tools: [
+        "luma.createEvent",
+        "luma.getEvent",
+        "sanity.createPage",
+        "sanity.createBlogPost",
+        "sanity.createInsightArticle",
+        "sanity.createEvent",
+        "sanity.publish",
+        "sanity.getDocument",
+        "zest.createRequest",
+        "zest.getRequestStatus",
+        "zest.approveAndGetPdf",
+      ],
+      promptTemplate: ASSET_DEPLOYMENT_PROMPT,
+      approvalDefault: { type: "BINARY", approverRoles: ["OWNER"] },
     },
     {
       name: "hubspot_load",
@@ -154,8 +166,8 @@ async function main() {
   const stageNames = [
     "campaign_strategy",
     "icp_research",
-    "asset_creation",
-    "landing_page_deploy",
+    "asset_planning",
+    "asset_deployment",
     "hubspot_load",
     "sequence_copy",
     "campaign_launch",
@@ -164,7 +176,7 @@ async function main() {
 
   // Non-linear reject transitions
   const rejectMap: Record<string, string> = {
-    landing_page_deploy: "asset_creation",
+    asset_deployment: "asset_planning",
     campaign_launch: "sequence_copy",
   };
 
