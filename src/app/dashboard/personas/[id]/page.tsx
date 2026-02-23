@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { PersonaForm } from "@/components/persona-form";
+import { SlackConnection } from "@/components/slack-connection";
 
 export default async function PersonaDetailPage({
   params,
@@ -14,7 +15,19 @@ export default async function PersonaDetailPage({
 
   const persona = await prisma.persona.findUnique({
     where: { id },
-    include: { agentInstances: { include: { workflowTemplate: true } } },
+    include: {
+      agentInstances: { include: { workflowTemplate: true } },
+      slackApp: {
+        select: {
+          id: true,
+          slackAppId: true,
+          status: true,
+          channelId: true,
+          channelName: true,
+          botUserId: true,
+        },
+      },
+    },
   });
 
   if (!persona) notFound();
@@ -56,10 +69,16 @@ export default async function PersonaDetailPage({
             id: persona.id,
             name: persona.name,
             avatarUrl: persona.avatarUrl,
-            slackChannelId: persona.slackChannelId,
             personalityConfig:
               persona.personalityConfig as Record<string, unknown>,
           }}
+        />
+      </div>
+
+      <div className="mb-8">
+        <SlackConnection
+          personaId={persona.id}
+          slackApp={persona.slackApp}
         />
       </div>
 
