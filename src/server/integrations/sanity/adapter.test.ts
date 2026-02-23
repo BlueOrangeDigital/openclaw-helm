@@ -237,13 +237,20 @@ describe("SanityAdapter", () => {
 
     describe("publish", () => {
       it("fetches draft, verifies helmCampaignId, then publishes", async () => {
-        // First call: getDocument to verify ownership
+        // First call: getDocument to verify ownership (Sanity doc API returns envelope)
         vi.mocked(fetch)
           .mockResolvedValueOnce(
             new Response(
               JSON.stringify({
-                _id: "drafts.page-1",
-                _helmCampaignId: "campaign-1",
+                documents: [{
+                  _id: "drafts.page-1",
+                  _type: "page",
+                  _helmCampaignId: "campaign-1",
+                  _rev: "abc123",
+                  _updatedAt: "2026-01-01T00:00:00Z",
+                  _createdAt: "2026-01-01T00:00:00Z",
+                  title: "Test Page",
+                }],
               }),
             ),
           )
@@ -262,16 +269,29 @@ describe("SanityAdapter", () => {
           creds,
         );
 
-        // Verify it checked ownership first
+        // Verify it checked ownership first, then published
         expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+
+        // Verify the publish mutation strips internal metadata
+        const publishBody = JSON.parse(
+          (vi.mocked(fetch).mock.calls[1][1] as RequestInit).body as string,
+        );
+        const createOrReplace = publishBody.mutations[1].createOrReplace;
+        expect(createOrReplace._id).toBe("page-1");
+        expect(createOrReplace._rev).toBeUndefined();
+        expect(createOrReplace._updatedAt).toBeUndefined();
+        expect(createOrReplace._createdAt).toBeUndefined();
+        expect(createOrReplace.title).toBe("Test Page");
       });
 
       it("rejects publish when helmCampaignId does not match", async () => {
         vi.mocked(fetch).mockResolvedValueOnce(
           new Response(
             JSON.stringify({
-              _id: "drafts.page-1",
-              _helmCampaignId: "other-campaign",
+              documents: [{
+                _id: "drafts.page-1",
+                _helmCampaignId: "other-campaign",
+              }],
             }),
           ),
         );

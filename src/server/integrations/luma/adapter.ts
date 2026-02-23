@@ -15,7 +15,7 @@ export class LumaAdapter extends BaseAdapter {
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
     try {
-      const response = await fetch(`${LUMA_BASE_URL}/user/get-self`, {
+      const response = await fetchWithRetry(`${LUMA_BASE_URL}/user/get-self`, {
         headers: { "x-luma-api-key": credentials.apiKey },
       });
       return response.ok;

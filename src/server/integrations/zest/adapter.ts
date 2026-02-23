@@ -12,7 +12,7 @@ export class ZestAdapter extends BaseAdapter {
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
     try {
-      const response = await fetch(`${credentials.baseUrl}/api/health`, {
+      const response = await fetchWithRetry(`${credentials.baseUrl}/api/health`, {
         headers: { "x-api-key": credentials.apiKey },
       });
       return response.ok;

@@ -38,7 +38,7 @@ export class SanityAdapter extends BaseAdapter {
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
     try {
-      const response = await fetch(
+      const response = await fetchWithRetry(
         `${buildBaseUrl(credentials.projectId)}/projects/${credentials.projectId}`,
         { headers: { Authorization: `Bearer ${credentials.apiToken}` } },
       );
@@ -301,9 +301,14 @@ export class SanityAdapter extends BaseAdapter {
     const expectedCampaignId = params.helmCampaignId as string;
 
     // Verify ownership before publishing
-    const doc = (await this.getDocument(documentId, credentials)) as {
-      _helmCampaignId?: string;
+    const rawDoc = (await this.getDocument(documentId, credentials)) as {
+      documents?: Record<string, unknown>[];
     };
+
+    const doc = rawDoc.documents?.[0] as Record<string, unknown> | undefined;
+    if (!doc) {
+      throw new Error(`Document not found: ${documentId}`);
+    }
 
     if (doc._helmCampaignId !== expectedCampaignId) {
       throw new Error(
@@ -311,13 +316,16 @@ export class SanityAdapter extends BaseAdapter {
       );
     }
 
+    // Strip Sanity internal metadata before createOrReplace
+    const { _rev, _updatedAt, _createdAt, ...cleanDoc } = doc;
+
     // Publish by creating the non-draft version
     const publishedId = documentId.replace(/^drafts\./, "");
     await this.mutate(credentials, [
       { delete: { id: documentId } },
       {
         createOrReplace: {
-          ...doc,
+          ...cleanDoc,
           _id: publishedId,
         },
       },
