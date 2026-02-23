@@ -40,7 +40,7 @@ export async function PUT(
       );
     }
 
-    const parsed = schema.safeParse(body);
+    const parsed = schema.safeParse(body.credentials ?? body);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Validation error", details: parsed.error.flatten() },
