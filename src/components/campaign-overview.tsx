@@ -41,14 +41,14 @@ export function CampaignOverview({ campaigns }: CampaignOverviewProps) {
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-medium" style={{ color: "#0F1D2F" }}>
-          Active Campaigns
+          Active Agents
         </h2>
         <Link
           href="/dashboard/agents"
           className="rounded-md px-3 py-1.5 text-sm font-medium text-white"
           style={{ background: "#FF6B2C" }}
         >
-          Start New Campaign
+          Create New Agent
         </Link>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

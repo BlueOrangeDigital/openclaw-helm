@@ -39,9 +39,9 @@ describe("CampaignOverview", () => {
     expect(screen.getByText("Start Your First Campaign")).toBeInTheDocument();
   });
 
-  it("shows Start New Campaign when campaigns exist", () => {
+  it("shows Create New Agent when campaigns exist", () => {
     render(<CampaignOverview campaigns={[mockCampaign]} />);
-    expect(screen.getByText("Start New Campaign")).toBeInTheDocument();
+    expect(screen.getByText("Create New Agent")).toBeInTheDocument();
   });
 
   it("renders Open Chat link for each campaign", () => {
