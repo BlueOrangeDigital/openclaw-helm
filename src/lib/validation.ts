@@ -117,7 +117,7 @@ const integrationCredentialSchemas: Record<string, z.ZodType> = {
   }),
   "web-research": z.object({}),
   luma: z.object({ apiKey: credentialString }),
-  zest: z.object({ baseUrl: safeHttpsUrl, apiKey: credentialString }),
+  zest: z.object({ baseUrl: z.string().url().max(512), apiKey: credentialString }),
   sanity: z.object({
     projectId: credentialString,
     dataset: credentialString,

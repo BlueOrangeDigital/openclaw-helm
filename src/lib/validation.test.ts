@@ -309,16 +309,25 @@ describe("Integration validation", () => {
         expect(result.success).toBe(true);
       });
 
+      it("accepts localhost baseUrl for local development", () => {
+        const schema = getCredentialSchema("zest")!;
+        const result = schema.safeParse({
+          baseUrl: "http://localhost:3001",
+          apiKey: "zest-key-123",
+        });
+        expect(result.success).toBe(true);
+      });
+
       it("rejects missing apiKey", () => {
         const schema = getCredentialSchema("zest")!;
         const result = schema.safeParse({ baseUrl: "https://zest.example.com" });
         expect(result.success).toBe(false);
       });
 
-      it("rejects non-HTTPS baseUrl", () => {
+      it("rejects invalid URL", () => {
         const schema = getCredentialSchema("zest")!;
         const result = schema.safeParse({
-          baseUrl: "http://zest.example.com",
+          baseUrl: "not-a-url",
           apiKey: "zest-key-123",
         });
         expect(result.success).toBe(false);
