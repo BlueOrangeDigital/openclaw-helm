@@ -388,9 +388,9 @@ export function LandingContent({ isLoggedIn }: LandingContentProps) {
                     "DRAFT",
                     "REVIEW",
                     "APPROVE",
-                    "SEND",
+                    "DEPLOY",
                     "FOLLOW UP",
-                    "ANALYZE",
+                    "SYNC",
                     "REPORT",
                   ].map((word) => (
                     <span
@@ -463,7 +463,7 @@ export function LandingContent({ isLoggedIn }: LandingContentProps) {
                   </svg>
                 ),
                 title: "Agents That Actually Do Things",
-                desc: "Your agents research companies, draft personalized emails, update your CRM, and manage outreach campaigns from start to finish.",
+                desc: "Your agents research companies, draft personalized emails, update your CRM, deploy event pages, and manage outreach campaigns from start to finish.",
               },
               {
                 icon: (
@@ -493,7 +493,7 @@ export function LandingContent({ isLoggedIn }: LandingContentProps) {
                   </svg>
                 ),
                 title: "Approvals, Not Surprises",
-                desc: "Nothing goes out without your OK. Agents surface approval requests in-app and via Slack. You review, edit, or reject.",
+                desc: "Nothing goes out without your OK. Agents surface approval requests in-app and via Slack with automatic reminders. After three follow-ups, unresolved items escalate to an admin.",
               },
               {
                 icon: (
@@ -513,7 +513,7 @@ export function LandingContent({ isLoggedIn }: LandingContentProps) {
                   </svg>
                 ),
                 title: "Full Visibility",
-                desc: "See running agents, costs, audit logs, and campaign progress in one dashboard. Every action is logged and traceable. No black boxes.",
+                desc: "See running agents, per-agent cost budgets, audit logs, and campaign progress in one dashboard. Set warning and auto-pause thresholds. Every action is logged and traceable.",
               },
             ].map((card, i) => (
               <Reveal key={card.title} delay={i * 100}>
@@ -794,7 +794,7 @@ export function LandingContent({ isLoggedIn }: LandingContentProps) {
                     },
                     {
                       term: "Integrations",
-                      def: "Connections to Slack, Apollo, HubSpot, Asana, Google. Agents use these to do real work in your existing stack.",
+                      def: "Connections to Slack, Apollo, HubSpot, Asana, Google, Luma, Zest, Sanity CMS, and more. Agents use these to do real work in your existing stack.",
                     },
                   ].map((item) => (
                     <div
@@ -868,17 +868,22 @@ export function LandingContent({ isLoggedIn }: LandingContentProps) {
             {[
               {
                 title: "Integrations",
-                desc: "Connect Slack, Apollo, HubSpot, Asana, and Google. Paste an API key or connect via OAuth.",
+                desc: "Connect 11 services: Slack, Apollo, HubSpot, Asana, Google, Google Analytics, Luma, Zest, Sanity CMS, and more. API keys or OAuth.",
                 where: "Integrations",
               },
               {
-                title: "Personas & Agents",
-                desc: "Create agent personas, assign workflows, set Slack channels, configure personality traits, spin up instances.",
+                title: "Personas & Slack Apps",
+                desc: "Create agent personas, each with its own Slack bot app and channel. Assign workflows, configure personality, sync Google Drive folders.",
+                where: "Personas / Agents",
+              },
+              {
+                title: "Campaign Assets",
+                desc: "End-to-end campaign pipeline: create Luma event pages, build Zest email campaigns, manage Sanity CMS content — all orchestrated by your agents.",
                 where: "Personas / Agents",
               },
               {
                 title: "Cost Tracking",
-                desc: "Monitor AI spend in real time. Set per-agent budgets with warning (75%) and auto-pause (100%) thresholds.",
+                desc: "Monitor AI spend in real time. Set per-agent budgets with configurable warning and auto-pause thresholds.",
                 where: "Costs",
               },
               {
@@ -890,6 +895,11 @@ export function LandingContent({ isLoggedIn }: LandingContentProps) {
                 title: "Skills & Workflows",
                 desc: "Build custom skills, compose multi-stage workflows. Set approvals, rejection paths, durations.",
                 where: "Skills / Workflows",
+              },
+              {
+                title: "Google Drive Sync",
+                desc: "Connect Google Drive folders to personas for automatic knowledge ingestion. Content is synced on a schedule with hash-based deduplication.",
+                where: "Personas",
               },
               {
                 title: "Profile & Settings",
@@ -1237,6 +1247,7 @@ export function LandingContent({ isLoggedIn }: LandingContentProps) {
                       ["Database", "PostgreSQL + Prisma ORM"],
                       ["AI Engine", "Anthropic Claude SDK"],
                       ["Auth", "NextAuth.js (Google SSO)"],
+                      ["Integrations", "11 adapters (Slack, CRM, CMS\u2026)"],
                       ["Notifications", "Slack + SSE events"],
                       ["Testing", "Vitest + RTL"],
                       ["Quality", "TDD, 100% coverage target"],
