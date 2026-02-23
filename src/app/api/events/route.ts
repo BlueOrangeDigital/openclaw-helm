@@ -1,6 +1,14 @@
+import { requireAuth } from "@/lib/auth";
 import { eventEmitter } from "@/server/services/event-emitter";
+import { NextResponse } from "next/server";
 
 export async function GET(request: Request) {
+  try {
+    await requireAuth();
+  } catch {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { searchParams } = new URL(request.url);
   const channel = searchParams.get("channel") ?? "all";
   const encoder = new TextEncoder();

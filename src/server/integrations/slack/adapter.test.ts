@@ -17,6 +17,7 @@ vi.mock("@slack/web-api", () => {
 
 describe("SlackAdapter", () => {
   let adapter: SlackAdapter;
+  const creds = { botToken: "xoxb-valid" };
 
   beforeEach(() => {
     mockPostMessage.mockReset().mockResolvedValue({ ok: true, ts: "123.456" });
@@ -87,15 +88,11 @@ describe("SlackAdapter", () => {
   });
 
   describe("callTool", () => {
-    beforeEach(async () => {
-      await adapter.healthCheck({ botToken: "xoxb-valid" });
-    });
-
     it("routes postMessage correctly", async () => {
       const result = await adapter.callTool("postMessage", {
         channel: "C123",
         text: "Hello",
-      });
+      }, creds);
       expect(result).toHaveProperty("ok", true);
     });
 
@@ -104,7 +101,7 @@ describe("SlackAdapter", () => {
         channel: "C123",
         threadTs: "123.456",
         text: "Reply",
-      });
+      }, creds);
       expect(result).toHaveProperty("ok", true);
     });
 
@@ -113,47 +110,54 @@ describe("SlackAdapter", () => {
         channel: "C123",
         text: "Choose",
         actions: [{ type: "button", text: { type: "plain_text", text: "Click" } }],
-      });
+      }, creds);
       expect(result).toHaveProperty("ok", true);
     });
 
     it("throws for unknown method", async () => {
-      await expect(adapter.callTool("unknown", {})).rejects.toThrow("Unknown method: unknown");
+      await expect(adapter.callTool("unknown", {}, creds)).rejects.toThrow("Unknown method: unknown");
+    });
+
+    it("throws when no credentials provided", async () => {
+      await expect(adapter.callTool("postMessage", {
+        channel: "C123",
+        text: "Hello",
+      })).rejects.toThrow("Slack client not initialized");
     });
   });
 
-  describe("postMessage", () => {
+  describe("postMessage via callTool", () => {
     it("sends a message to the specified channel", async () => {
-      await adapter.healthCheck({ botToken: "xoxb-valid" });
-      const result = await adapter.postMessage("C123", "Hello world");
+      const result = await adapter.callTool("postMessage", {
+        channel: "C123",
+        text: "Hello world",
+      }, creds);
       expect(result).toHaveProperty("ok", true);
     });
   });
 
-  describe("postThread", () => {
+  describe("postThread via callTool", () => {
     it("sends a threaded reply", async () => {
-      await adapter.healthCheck({ botToken: "xoxb-valid" });
-      const result = await adapter.postThread("C123", "123.456", "Thread reply");
+      const result = await adapter.callTool("postThread", {
+        channel: "C123",
+        threadTs: "123.456",
+        text: "Thread reply",
+      }, creds);
       expect(result).toHaveProperty("ok", true);
     });
   });
 
-  describe("postInteractiveMessage", () => {
+  describe("postInteractiveMessage via callTool", () => {
     it("sends a message with action blocks", async () => {
-      await adapter.healthCheck({ botToken: "xoxb-valid" });
       const actions = [
         { type: "button", text: { type: "plain_text", text: "Click me" } },
       ];
-      const result = await adapter.postInteractiveMessage("C123", "Choose:", actions);
+      const result = await adapter.callTool("postInteractiveMessage", {
+        channel: "C123",
+        text: "Choose:",
+        actions,
+      }, creds);
       expect(result).toHaveProperty("ok", true);
-    });
-  });
-
-  describe("client initialization", () => {
-    it("throws if no client initialized", async () => {
-      await expect(adapter.postMessage("C123", "test")).rejects.toThrow(
-        "Slack client not initialized",
-      );
     });
   });
 });

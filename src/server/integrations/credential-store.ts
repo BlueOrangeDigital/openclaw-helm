@@ -104,7 +104,7 @@ export class CredentialStore {
     });
   }
 
-  private encrypt(plaintext: string): string {
+  encrypt(plaintext: string): string {
     const iv = randomBytes(IV_LENGTH);
     const cipher = createCipheriv(ALGORITHM, this.encryptionKey, iv, {
       authTagLength: AUTH_TAG_LENGTH,
@@ -120,7 +120,7 @@ export class CredentialStore {
     return Buffer.concat([iv, authTag, encrypted]).toString("base64");
   }
 
-  private decrypt(data: string): string {
+  decrypt(data: string): string {
     const buf = Buffer.from(data, "base64");
     const iv = buf.subarray(0, IV_LENGTH);
     const authTag = buf.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH);

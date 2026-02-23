@@ -23,35 +23,36 @@ interface AuditEntry {
 export function ActivityFeed({ entries }: { entries: AuditEntry[] }) {
   if (entries.length === 0) {
     return (
-      <p className="py-4 text-center text-sm text-gray-500">
+      <p className="py-4 text-center text-sm" style={{ color: "#94A3B8" }}>
         No recent activity
       </p>
     );
   }
 
   return (
-    <ul className="divide-y divide-gray-100">
+    <ul className="divide-y" style={{ borderColor: "rgba(15,29,47,0.06)" }}>
       {entries.map((entry) => (
         <li key={entry.id} className="flex items-start gap-3 py-3">
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-900">
+            <p className="text-sm font-medium" style={{ color: "#0F1D2F" }}>
               {entry.action}
             </p>
-            <p className="truncate text-xs text-gray-500">
+            <p className="truncate text-xs" style={{ color: "#94A3B8" }}>
               {entry.resourceType}/{entry.resourceId}
             </p>
           </div>
           <div className="text-right">
             <span
-              className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
+              className="inline-block rounded-full px-2 py-0.5 text-xs font-medium"
+              style={
                 entry.outcome === "success"
-                  ? "bg-green-100 text-green-800"
-                  : "bg-red-100 text-red-800"
-              }`}
+                  ? { background: "rgba(22,163,74,0.1)", color: "#16A34A" }
+                  : { background: "rgba(220,38,38,0.1)", color: "#DC2626" }
+              }
             >
               {entry.outcome}
             </span>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs" style={{ color: "#94A3B8" }}>
               {timeAgo(new Date(entry.timestamp))}
             </p>
           </div>

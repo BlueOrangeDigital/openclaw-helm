@@ -34,10 +34,7 @@ describe("ClaudeCodeAdapter", () => {
   });
 
   describe("callTool", () => {
-    beforeEach(async () => {
-      vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ ok: true })));
-      await adapter.healthCheck({ serviceApiKey: "test-key" });
-    });
+    const creds = { serviceApiKey: "test-key" };
 
     it("routes generateAsset correctly", async () => {
       vi.mocked(fetch).mockResolvedValue(
@@ -48,7 +45,7 @@ describe("ClaudeCodeAdapter", () => {
       const result = await adapter.callTool("generateAsset", {
         type: "email",
         params: { subject: "Welcome" },
-      });
+      }, creds);
       expect(result).toEqual({ asset: { type: "email", content: "Hello..." } });
       expect(fetch).toHaveBeenLastCalledWith(
         expect.stringContaining("/generate-asset"),
@@ -63,7 +60,7 @@ describe("ClaudeCodeAdapter", () => {
       const result = await adapter.callTool("deployLandingPage", {
         content: "<h1>Hello</h1>",
         styling: { theme: "dark" },
-      });
+      }, creds);
       expect(result).toEqual({ url: "https://pages.bodi.dev/abc" });
     });
 
@@ -73,7 +70,7 @@ describe("ClaudeCodeAdapter", () => {
       );
       const result = await adapter.callTool("generateOnePager", {
         prompt: "Create a one-pager for our SaaS product",
-      });
+      }, creds);
       expect(result).toEqual({ document: { title: "One Pager" } });
     });
 
@@ -86,7 +83,7 @@ describe("ClaudeCodeAdapter", () => {
     it("throws when API returns error status", async () => {
       vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 500 }));
       await expect(
-        adapter.callTool("generateOnePager", { prompt: "test" }),
+        adapter.callTool("generateOnePager", { prompt: "test" }, creds),
       ).rejects.toThrow("Claude Code API error: 500");
     });
   });

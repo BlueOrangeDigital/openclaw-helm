@@ -1,11 +1,13 @@
 import type { PrismaClient, ApprovalRequest, ApprovalStatus, Prisma } from "@prisma/client";
 import type { AgentLifecycleService } from "./agent-lifecycle";
+import type { PollingEngine } from "./polling-engine";
 import type { CreateApprovalInput } from "@/lib/validation";
 
 export class ApprovalService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly lifecycle: AgentLifecycleService,
+    private readonly pollingEngine?: PollingEngine,
   ) {}
 
   async create(input: CreateApprovalInput): Promise<ApprovalRequest> {
@@ -49,6 +51,11 @@ export class ApprovalService {
       },
     });
 
+    // Cancel any pending escalation jobs
+    if (this.pollingEngine) {
+      await this.pollingEngine.cancelEscalation(approvalId);
+    }
+
     await this.lifecycle.transition(approval.agentInstanceId, "RUNNING" as never, userId);
 
     return updated;
@@ -64,13 +71,19 @@ export class ApprovalService {
       escalationCount: newCount,
     };
 
-    if (newCount >= 2) {
+    if (newCount >= 3) {
       data.status = "ESCALATED" as ApprovalStatus;
     }
 
     return this.prisma.approvalRequest.update({
       where: { id: approvalId },
       data,
+    });
+  }
+
+  async findById(approvalId: string): Promise<ApprovalRequest | null> {
+    return this.prisma.approvalRequest.findUnique({
+      where: { id: approvalId },
     });
   }
 

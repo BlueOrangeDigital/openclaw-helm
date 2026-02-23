@@ -2,6 +2,7 @@ import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { INTEGRATION_NAMES, GOOGLE_INTEGRATIONS } from "@/lib/validation";
 import { IntegrationCard } from "@/components/integration-card";
+import { SlackWorkspaceConfig } from "@/components/slack-workspace-config";
 
 const INTEGRATIONS_CONFIG = [
   {
@@ -87,6 +88,63 @@ const INTEGRATIONS_CONFIG = [
     isGoogleManaged: false,
     fields: [],
   },
+  {
+    name: "luma" as const,
+    displayName: "Luma",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "apiKey",
+        label: "API Key",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
+  {
+    name: "zest" as const,
+    displayName: "Zest",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "baseUrl",
+        label: "Base URL",
+        required: true,
+        type: "text" as const,
+      },
+      {
+        key: "apiKey",
+        label: "API Key",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
+  {
+    name: "sanity" as const,
+    displayName: "Sanity CMS",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "projectId",
+        label: "Project ID",
+        required: true,
+        type: "text" as const,
+      },
+      {
+        key: "dataset",
+        label: "Dataset",
+        required: true,
+        type: "text" as const,
+      },
+      {
+        key: "apiToken",
+        label: "API Token",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
 ];
 
 export default async function IntegrationsPage() {
@@ -117,7 +175,6 @@ export default async function IntegrationsPage() {
         lastCheckedAt: null as string | null,
       };
     }
-    // claude-code uses ANTHROPIC_API_KEY from env as fallback
     if (name === "claude-code" && hasAnthropicKey) {
       const cred = credMap.get(name);
       return {
@@ -127,7 +184,6 @@ export default async function IntegrationsPage() {
         lastCheckedAt: cred?.lastCheckedAt?.toISOString() ?? null,
       };
     }
-    // web-research is built into the Anthropic API, always connected
     if (name === "web-research") {
       return {
         name,
@@ -149,7 +205,18 @@ export default async function IntegrationsPage() {
 
   return (
     <div>
-      <h1 className="mb-6 text-2xl font-bold text-gray-900">Integrations</h1>
+      <h1
+        className="mb-6 text-2xl font-bold"
+        style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+      >
+        Integrations
+      </h1>
+
+      {session.user.role === "ADMIN" && (
+        <div className="mb-6">
+          <SlackWorkspaceConfig />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {INTEGRATIONS_CONFIG.map((config) => {

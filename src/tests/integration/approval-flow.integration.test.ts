@@ -169,10 +169,11 @@ describe("Approval Flow Integration", () => {
   });
 
   describe("escalation flow", () => {
-    it("escalates once (count=1, still PENDING), then again (count=2, status=ESCALATED)", async () => {
+    it("escalates through reminders (count 1, 2 still PENDING), then escalates at count=3", async () => {
       const approval = makeApproval({ escalationCount: 0 });
       const escalatedOnce = makeApproval({ escalationCount: 1, status: "PENDING" as any });
-      const escalatedTwice = makeApproval({ escalationCount: 2, status: "ESCALATED" as any });
+      const escalatedTwice = makeApproval({ escalationCount: 2, status: "PENDING" as any });
+      const escalatedThrice = makeApproval({ escalationCount: 3, status: "ESCALATED" as any });
 
       // First escalation: count 0 -> 1, still PENDING
       vi.mocked(mockPrisma.approvalRequest.findUniqueOrThrow).mockResolvedValueOnce(approval);
@@ -188,18 +189,32 @@ describe("Approval Flow Integration", () => {
         data: { escalationCount: 1 },
       });
 
-      // Second escalation: count 1 -> 2, status -> ESCALATED
+      // Second escalation: count 1 -> 2, still PENDING
       vi.mocked(mockPrisma.approvalRequest.findUniqueOrThrow).mockResolvedValueOnce(escalatedOnce);
       vi.mocked(mockPrisma.approvalRequest.update).mockResolvedValueOnce(escalatedTwice);
 
       const second = await approvalService.escalate("approval_1");
       expect(second.escalationCount).toBe(2);
-      expect(second.status).toBe("ESCALATED");
+      expect(second.status).toBe("PENDING");
 
-      // Verify second update includes status change
+      // Verify second update had no status change
       expect(mockPrisma.approvalRequest.update).toHaveBeenCalledWith({
         where: { id: "approval_1" },
-        data: { escalationCount: 2, status: "ESCALATED" },
+        data: { escalationCount: 2 },
+      });
+
+      // Third escalation: count 2 -> 3, status -> ESCALATED
+      vi.mocked(mockPrisma.approvalRequest.findUniqueOrThrow).mockResolvedValueOnce(escalatedTwice);
+      vi.mocked(mockPrisma.approvalRequest.update).mockResolvedValueOnce(escalatedThrice);
+
+      const third = await approvalService.escalate("approval_1");
+      expect(third.escalationCount).toBe(3);
+      expect(third.status).toBe("ESCALATED");
+
+      // Verify third update includes status change
+      expect(mockPrisma.approvalRequest.update).toHaveBeenCalledWith({
+        where: { id: "approval_1" },
+        data: { escalationCount: 3, status: "ESCALATED" },
       });
     });
   });

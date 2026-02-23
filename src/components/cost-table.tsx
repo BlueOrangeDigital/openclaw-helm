@@ -57,17 +57,23 @@ export function CostTable({ title, data, columns }: CostTableProps) {
   };
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <h3 className="mb-3 text-sm font-medium text-gray-500">{title}</h3>
+    <div
+      className="rounded-lg bg-white p-5"
+      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+    >
+      <h3 className="mb-3 text-sm font-medium" style={{ color: "#94A3B8" }}>
+        {title}
+      </h3>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-gray-100">
+            <tr style={{ borderBottom: "1px solid rgba(15,29,47,0.06)" }}>
               {columns.map((col) => (
                 <th
                   key={col.key}
                   onClick={() => handleSort(col.key)}
-                  className="cursor-pointer px-3 py-2 font-medium text-gray-500 hover:text-gray-700"
+                  className="cursor-pointer px-3 py-2 font-medium"
+                  style={{ color: "#94A3B8" }}
                 >
                   {col.label}
                   {sortKey === col.key && (sortDir === "asc" ? " ↑" : " ↓")}
@@ -77,9 +83,12 @@ export function CostTable({ title, data, columns }: CostTableProps) {
           </thead>
           <tbody>
             {sorted.map((row, i) => (
-              <tr key={i} className="border-b border-gray-50">
+              <tr
+                key={i}
+                style={{ borderBottom: "1px solid rgba(15,29,47,0.04)" }}
+              >
                 {columns.map((col) => (
-                  <td key={col.key} className="px-3 py-2 text-gray-700">
+                  <td key={col.key} className="px-3 py-2" style={{ color: "#0F1D2F" }}>
                     {formatValue(row[col.key], col.format)}
                   </td>
                 ))}
@@ -89,7 +98,8 @@ export function CostTable({ title, data, columns }: CostTableProps) {
               <tr>
                 <td
                   colSpan={columns.length}
-                  className="px-3 py-4 text-center text-gray-400"
+                  className="px-3 py-4 text-center"
+                  style={{ color: "#94A3B8" }}
                 >
                   No data
                 </td>

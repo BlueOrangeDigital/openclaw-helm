@@ -2,20 +2,18 @@ import { BaseAdapter, ToolDefinition } from "../base-adapter";
 
 export class HubSpotAdapter extends BaseAdapter {
   readonly name = "hubspot";
-  private credentials: Record<string, string> = {};
 
-  private get headers() {
+  private getHeaders(credentials: Record<string, string>) {
     return {
-      Authorization: `Bearer ${this.credentials.accessToken}`,
+      Authorization: `Bearer ${credentials.accessToken}`,
       "Content-Type": "application/json",
     };
   }
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
     try {
-      this.credentials = credentials;
       const response = await fetch("https://api.hubapi.com/crm/v3/objects/contacts?limit=1", {
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
       });
       return response.ok;
     } catch {
@@ -24,26 +22,26 @@ export class HubSpotAdapter extends BaseAdapter {
   }
 
   async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
-    if (credentials) this.credentials = credentials;
+    const creds = credentials ?? {};
     switch (method) {
       case "createContact":
-        return this.createContact(params.data as Record<string, unknown>);
+        return this.createContact(params.data as Record<string, unknown>, creds);
       case "updateContact":
-        return this.updateContact(params.id as string, params.data as Record<string, unknown>);
+        return this.updateContact(params.id as string, params.data as Record<string, unknown>, creds);
       case "getContact":
-        return this.getContact(params.id as string);
+        return this.getContact(params.id as string, creds);
       case "createCompany":
-        return this.createCompany(params.data as Record<string, unknown>);
+        return this.createCompany(params.data as Record<string, unknown>, creds);
       case "updateCompany":
-        return this.updateCompany(params.id as string, params.data as Record<string, unknown>);
+        return this.updateCompany(params.id as string, params.data as Record<string, unknown>, creds);
       case "createDeal":
-        return this.createDeal(params.data as Record<string, unknown>);
+        return this.createDeal(params.data as Record<string, unknown>, creds);
       case "updateDeal":
-        return this.updateDeal(params.id as string, params.data as Record<string, unknown>);
+        return this.updateDeal(params.id as string, params.data as Record<string, unknown>, creds);
       case "enrollInSequence":
-        return this.enrollInSequence(params.contactId as string, params.sequenceId as string);
+        return this.enrollInSequence(params.contactId as string, params.sequenceId as string, creds);
       case "getEngagementMetrics":
-        return this.getEngagementMetrics(params.contactId as string);
+        return this.getEngagementMetrics(params.contactId as string, creds);
       default:
         throw new Error(`Unknown method: ${method}`);
     }
@@ -157,10 +155,10 @@ export class HubSpotAdapter extends BaseAdapter {
     ];
   }
 
-  private async createContact(data: Record<string, unknown>): Promise<unknown> {
+  private async createContact(data: Record<string, unknown>, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch("https://api.hubapi.com/crm/v3/objects/contacts", {
       method: "POST",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ properties: data }),
     });
     if (!response.ok) throw new Error(`HubSpot API error: ${response.status}`);
@@ -170,28 +168,29 @@ export class HubSpotAdapter extends BaseAdapter {
   private async updateContact(
     id: string,
     data: Record<string, unknown>,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const response = await fetch(`https://api.hubapi.com/crm/v3/objects/contacts/${id}`, {
       method: "PATCH",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ properties: data }),
     });
     if (!response.ok) throw new Error(`HubSpot API error: ${response.status}`);
     return response.json();
   }
 
-  private async getContact(id: string): Promise<unknown> {
+  private async getContact(id: string, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch(`https://api.hubapi.com/crm/v3/objects/contacts/${id}`, {
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
     });
     if (!response.ok) throw new Error(`HubSpot API error: ${response.status}`);
     return response.json();
   }
 
-  private async createCompany(data: Record<string, unknown>): Promise<unknown> {
+  private async createCompany(data: Record<string, unknown>, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch("https://api.hubapi.com/crm/v3/objects/companies", {
       method: "POST",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ properties: data }),
     });
     if (!response.ok) throw new Error(`HubSpot API error: ${response.status}`);
@@ -201,20 +200,21 @@ export class HubSpotAdapter extends BaseAdapter {
   private async updateCompany(
     id: string,
     data: Record<string, unknown>,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const response = await fetch(`https://api.hubapi.com/crm/v3/objects/companies/${id}`, {
       method: "PATCH",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ properties: data }),
     });
     if (!response.ok) throw new Error(`HubSpot API error: ${response.status}`);
     return response.json();
   }
 
-  private async createDeal(data: Record<string, unknown>): Promise<unknown> {
+  private async createDeal(data: Record<string, unknown>, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch("https://api.hubapi.com/crm/v3/objects/deals", {
       method: "POST",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ properties: data }),
     });
     if (!response.ok) throw new Error(`HubSpot API error: ${response.status}`);
@@ -224,10 +224,11 @@ export class HubSpotAdapter extends BaseAdapter {
   private async updateDeal(
     id: string,
     data: Record<string, unknown>,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const response = await fetch(`https://api.hubapi.com/crm/v3/objects/deals/${id}`, {
       method: "PATCH",
-      headers: this.headers,
+      headers: this.getHeaders(credentials),
       body: JSON.stringify({ properties: data }),
     });
     if (!response.ok) throw new Error(`HubSpot API error: ${response.status}`);
@@ -237,12 +238,13 @@ export class HubSpotAdapter extends BaseAdapter {
   private async enrollInSequence(
     contactId: string,
     sequenceId: string,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const response = await fetch(
       "https://api.hubapi.com/automation/v3/sequences/enrollments",
       {
         method: "POST",
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
         body: JSON.stringify({ contactId, sequenceId }),
       },
     );
@@ -250,11 +252,11 @@ export class HubSpotAdapter extends BaseAdapter {
     return response.json();
   }
 
-  private async getEngagementMetrics(contactId: string): Promise<unknown> {
+  private async getEngagementMetrics(contactId: string, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch(
       `https://api.hubapi.com/crm/v3/objects/contacts/${contactId}/engagements`,
       {
-        headers: this.headers,
+        headers: this.getHeaders(credentials),
       },
     );
     if (!response.ok) throw new Error(`HubSpot API error: ${response.status}`);

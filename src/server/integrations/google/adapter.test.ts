@@ -36,12 +36,7 @@ describe("GoogleWorkspaceAdapter", () => {
   });
 
   describe("callTool", () => {
-    beforeEach(async () => {
-      vi.mocked(fetch).mockResolvedValue(
-        new Response(JSON.stringify({ user: {} })),
-      );
-      await adapter.healthCheck({ accessToken: "test-token" });
-    });
+    const creds = { accessToken: "test-token" };
 
     it("routes createDoc correctly", async () => {
       vi.mocked(fetch)
@@ -52,7 +47,7 @@ describe("GoogleWorkspaceAdapter", () => {
       const result = await adapter.callTool("createDoc", {
         title: "Test Doc",
         content: "Hello world",
-      });
+      }, creds);
       expect(result).toEqual({ documentId: "doc-1", title: "Test" });
     });
 
@@ -63,7 +58,7 @@ describe("GoogleWorkspaceAdapter", () => {
       const result = await adapter.callTool("updateDoc", {
         docId: "doc-1",
         content: "Updated content",
-      });
+      }, creds);
       expect(result).toEqual({ replies: [] });
     });
 
@@ -74,7 +69,7 @@ describe("GoogleWorkspaceAdapter", () => {
       const result = await adapter.callTool("shareDoc", {
         docId: "doc-1",
         email: "user@example.com",
-      });
+      }, creds);
       expect(result).toEqual({ id: "perm-1" });
     });
 
@@ -85,7 +80,7 @@ describe("GoogleWorkspaceAdapter", () => {
       const result = await adapter.callTool("createSheet", {
         title: "Test Sheet",
         data: [["A", "B"], ["1", "2"]],
-      });
+      }, creds);
       expect(result).toEqual({ spreadsheetId: "sheet-1" });
     });
 
@@ -97,7 +92,7 @@ describe("GoogleWorkspaceAdapter", () => {
         sheetId: "sheet-1",
         range: "A1:B2",
         data: [["X", "Y"]],
-      });
+      }, creds);
       expect(result).toEqual({ updatedCells: 4 });
     });
 
@@ -108,7 +103,7 @@ describe("GoogleWorkspaceAdapter", () => {
       const result = await adapter.callTool("uploadToDrive", {
         folderId: "folder-1",
         file: { name: "test.txt", mimeType: "text/plain", content: "hello" },
-      });
+      }, creds);
       expect(result).toEqual({ id: "file-1" });
     });
 
@@ -118,7 +113,7 @@ describe("GoogleWorkspaceAdapter", () => {
       );
       const result = await adapter.callTool("listDriveFolder", {
         folderId: "folder-1",
-      });
+      }, creds);
       expect(result).toEqual({ files: [{ id: "f1", name: "doc.txt" }] });
     });
 
@@ -131,7 +126,7 @@ describe("GoogleWorkspaceAdapter", () => {
     it("throws when API returns error status", async () => {
       vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 403 }));
       await expect(
-        adapter.callTool("listDriveFolder", { folderId: "f1" }),
+        adapter.callTool("listDriveFolder", { folderId: "f1" }, creds),
       ).rejects.toThrow("Google API error: 403");
     });
   });

@@ -35,7 +35,8 @@ export function AgentControls({ agentId, state }: AgentControlsProps) {
         <button
           onClick={() => transition("RUNNING")}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+          style={{ background: "#16A34A" }}
         >
           <Play className="h-4 w-4" />
           Start
@@ -45,7 +46,8 @@ export function AgentControls({ agentId, state }: AgentControlsProps) {
         <button
           onClick={() => transition("PAUSED")}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-md bg-yellow-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-yellow-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+          style={{ background: "#CA8A04" }}
         >
           <Pause className="h-4 w-4" />
           Pause
@@ -55,7 +57,8 @@ export function AgentControls({ agentId, state }: AgentControlsProps) {
         <button
           onClick={() => transition("RUNNING")}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+          style={{ background: "#0F1D2F" }}
         >
           <RotateCcw className="h-4 w-4" />
           Resume

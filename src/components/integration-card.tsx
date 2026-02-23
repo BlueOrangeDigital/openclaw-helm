@@ -19,10 +19,10 @@ export interface IntegrationCardProps {
   fields: IntegrationField[];
 }
 
-const statusColors: Record<string, string> = {
-  NOT_CONFIGURED: "bg-gray-100 text-gray-600",
-  CONNECTED: "bg-green-100 text-green-700",
-  FAILED: "bg-red-100 text-red-700",
+const statusStyles: Record<string, { bg: string; color: string }> = {
+  NOT_CONFIGURED: { bg: "rgba(15,29,47,0.06)", color: "#94A3B8" },
+  CONNECTED: { bg: "rgba(22,163,74,0.1)", color: "#16A34A" },
+  FAILED: { bg: "rgba(220,38,38,0.1)", color: "#DC2626" },
 };
 
 export function IntegrationCard({
@@ -39,6 +39,8 @@ export function IntegrationCard({
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const s = statusStyles[status] ?? statusStyles.NOT_CONFIGURED;
 
   async function handleSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -102,16 +104,22 @@ export function IntegrationCard({
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white transition-shadow hover:shadow-md">
+    <div
+      className="rounded-lg bg-white transition-shadow hover:shadow-md"
+      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+    >
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
         className="flex w-full items-center justify-between p-5 text-left"
         data-testid="integration-card-toggle"
       >
-        <h3 className="font-semibold text-gray-900">{displayName}</h3>
+        <h3 className="font-semibold" style={{ color: "#0F1D2F" }}>
+          {displayName}
+        </h3>
         <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[status] ?? "bg-gray-100 text-gray-600"}`}
+          className="rounded-full px-2.5 py-0.5 text-xs font-medium"
+          style={{ background: s.bg, color: s.color }}
           data-testid="status-badge"
         >
           {status}
@@ -119,15 +127,21 @@ export function IntegrationCard({
       </button>
 
       {expanded && (
-        <div className="border-t border-gray-100 px-5 pb-5 pt-3">
+        <div
+          className="px-5 pb-5 pt-3"
+          style={{ borderTop: "1px solid rgba(15,29,47,0.06)" }}
+        >
           {error && (
-            <div className="mb-3 rounded-md bg-red-50 p-3 text-sm text-red-700">
+            <div
+              className="mb-3 rounded-md p-3 text-sm"
+              style={{ background: "rgba(220,38,38,0.08)", color: "#DC2626" }}
+            >
               {error}
             </div>
           )}
 
           {isGoogleManaged ? (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm" style={{ color: "#94A3B8" }}>
               {status === "NOT_CONFIGURED"
                 ? "Not configured \u2014 sign in with Google to connect"
                 : "Connected via Google sign-in"}
@@ -138,7 +152,8 @@ export function IntegrationCard({
                 <div key={field.key}>
                   <label
                     htmlFor={`${name}-${field.key}`}
-                    className="mb-1 block text-sm font-medium text-gray-700"
+                    className="mb-1 block text-sm font-medium"
+                    style={{ color: "#0F1D2F" }}
                   >
                     {field.label}
                   </label>
@@ -150,7 +165,8 @@ export function IntegrationCard({
                     placeholder={
                       hasCredentials ? "Leave blank to keep existing" : undefined
                     }
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+                    className="w-full rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C]"
+                    style={{ border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" }}
                   />
                 </div>
               ))}
@@ -159,7 +175,8 @@ export function IntegrationCard({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  style={{ background: "#FF6B2C" }}
                 >
                   {saving ? "Saving..." : "Save"}
                 </button>
@@ -167,7 +184,11 @@ export function IntegrationCard({
                   type="button"
                   onClick={handleTestConnection}
                   disabled={testing}
-                  className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  className="rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50"
+                  style={{
+                    border: "1px solid rgba(15,29,47,0.15)",
+                    color: "#0F1D2F",
+                  }}
                 >
                   {testing ? "Testing..." : "Test Connection"}
                 </button>
@@ -176,7 +197,7 @@ export function IntegrationCard({
           )}
 
           {lastCheckedAt && (
-            <p className="mt-3 text-xs text-gray-400">
+            <p className="mt-3 text-xs" style={{ color: "#94A3B8" }}>
               Last checked: {new Date(lastCheckedAt).toLocaleDateString()}
             </p>
           )}

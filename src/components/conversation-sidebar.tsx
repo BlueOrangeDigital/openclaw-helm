@@ -23,12 +23,19 @@ export function ConversationSidebar({
   onNew,
 }: ConversationSidebarProps) {
   return (
-    <div className="flex h-full w-64 flex-col border-r border-gray-200 bg-white">
-      <div className="border-b border-gray-200 p-3">
+    <div
+      className="flex h-full w-64 flex-col bg-white"
+      style={{ borderRight: "1px solid rgba(15,29,47,0.08)" }}
+    >
+      <div className="p-3" style={{ borderBottom: "1px solid rgba(15,29,47,0.08)" }}>
         <button
           type="button"
           onClick={onNew}
-          className="flex w-full items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium"
+          style={{
+            border: "1px solid rgba(15,29,47,0.15)",
+            color: "#0F1D2F",
+          }}
         >
           <Plus className="h-4 w-4" />
           New conversation
@@ -36,7 +43,7 @@ export function ConversationSidebar({
       </div>
       <div className="flex-1 overflow-y-auto">
         {conversations.length === 0 ? (
-          <p className="p-4 text-center text-xs text-gray-400">
+          <p className="p-4 text-center text-xs" style={{ color: "#94A3B8" }}>
             No conversations yet
           </p>
         ) : (
@@ -46,11 +53,12 @@ export function ConversationSidebar({
                 <button
                   type="button"
                   onClick={() => onSelect(conv.id)}
-                  className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm ${
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm"
+                  style={
                     activeId === conv.id
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-gray-700 hover:bg-gray-50"
-                  }`}
+                      ? { background: "rgba(255,107,44,0.08)", color: "#FF6B2C" }
+                      : { color: "#0F1D2F" }
+                  }
                 >
                   <MessageSquare className="h-4 w-4 shrink-0" />
                   <span className="truncate">{conv.title}</span>

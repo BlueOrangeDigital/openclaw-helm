@@ -41,17 +41,21 @@ describe("middleware", () => {
     vi.clearAllMocks();
   });
 
-  describe("/api/auth routes", () => {
+  describe("public routes (no auth required)", () => {
     it("allows unauthenticated access to /api/auth/signin", () => {
       const req = createMockRequest("/api/auth/signin", false);
       mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
     });
-  });
 
-  describe("/api/webhooks routes", () => {
     it("allows unauthenticated access to /api/webhooks/slack", () => {
       const req = createMockRequest("/api/webhooks/slack", false);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+    });
+
+    it("allows unauthenticated access to /api/webhooks/slack/events", () => {
+      const req = createMockRequest("/api/webhooks/slack/events", false);
       mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
     });
@@ -71,91 +75,61 @@ describe("middleware", () => {
     });
   });
 
-  describe("/api/integrations routes", () => {
-    it("returns 401 JSON for unauthenticated requests to /api/integrations", () => {
-      const req = createMockRequest("/api/integrations", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
+  describe("deny-by-default for /api/* routes", () => {
+    const protectedPaths = [
+      "/api/integrations",
+      "/api/integrations/slack/credentials",
+      "/api/integrations/slack/health",
+      "/api/skills",
+      "/api/skills/abc123",
+      "/api/workflows",
+      "/api/tools",
+      "/api/costs",
+      "/api/costs/summary",
+      "/api/profile",
+      "/api/agents",
+      "/api/agents/abc123/chat",
+      "/api/personas",
+      "/api/personas/abc123",
+      "/api/approvals",
+      "/api/approvals/abc123",
+      "/api/audit",
+      "/api/events",
+      "/api/workspace/slack-config",
+    ];
 
-    it("returns 401 for unauthenticated /api/integrations/slack/credentials", () => {
-      const req = createMockRequest(
-        "/api/integrations/slack/credentials",
-        false,
-      );
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
+    it.each(protectedPaths)(
+      "returns 401 for unauthenticated request to %s",
+      (path) => {
+        const req = createMockRequest(path, false);
+        mw(req);
+        expect(NextResponse.json).toHaveBeenCalledWith(
+          { error: "Unauthorized" },
+          { status: 401 },
+        );
+      },
+    );
 
-    it("returns 401 for unauthenticated /api/integrations/slack/health", () => {
-      const req = createMockRequest("/api/integrations/slack/health", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
-
-    it("allows authenticated access to /api/integrations", () => {
-      const req = createMockRequest("/api/integrations", true);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-      expect(NextResponse.json).not.toHaveBeenCalled();
-    });
-
-    it("allows authenticated access to /api/integrations/slack/health", () => {
-      const req = createMockRequest("/api/integrations/slack/health", true);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-      expect(NextResponse.json).not.toHaveBeenCalled();
-    });
+    it.each(protectedPaths)(
+      "allows authenticated access to %s",
+      (path) => {
+        const req = createMockRequest(path, true);
+        mw(req);
+        expect(NextResponse.next).toHaveBeenCalled();
+        expect(NextResponse.json).not.toHaveBeenCalled();
+      },
+    );
   });
 
-  describe("/api/skills routes", () => {
-    it("returns 401 for unauthenticated /api/skills", () => {
-      const req = createMockRequest("/api/skills", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
-
-    it("returns 401 for unauthenticated /api/skills/abc123", () => {
-      const req = createMockRequest("/api/skills/abc123", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
-
-    it("allows authenticated access to /api/skills", () => {
-      const req = createMockRequest("/api/skills", true);
+  describe("non-API routes", () => {
+    it("allows unauthenticated access to public pages", () => {
+      const req = createMockRequest("/", false);
       mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
-      expect(NextResponse.json).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("/api/workflows routes", () => {
-    it("returns 401 for unauthenticated /api/workflows", () => {
-      const req = createMockRequest("/api/workflows", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
     });
 
-    it("allows authenticated access to /api/workflows", () => {
-      const req = createMockRequest("/api/workflows", true);
+    it("allows access to /onboarding", () => {
+      const req = createMockRequest("/onboarding", false);
       mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
       expect(NextResponse.json).not.toHaveBeenCalled();

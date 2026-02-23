@@ -17,6 +17,7 @@ Helm lets you define **personas** (AI agent identities), compose **skills** into
 - [Core Concepts](#core-concepts)
 - [Agent Execution Pipeline](#agent-execution-pipeline)
 - [Integrations](#integrations)
+- [Slack Per-Persona Apps](#slack-per-persona-apps)
 - [API Reference](#api-reference)
 - [Dashboard](#dashboard)
 - [Testing](#testing)
@@ -27,35 +28,45 @@ Helm lets you define **personas** (AI agent identities), compose **skills** into
 ## Architecture Overview
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    Next.js App (16)                      │
-│  ┌──────────────┐  ┌──────────────┐  ┌───────────────┐  │
-│  │  Dashboard UI │  │  API Routes  │  │  Auth (NextAuth)│ │
-│  │  (React 19)   │  │  (REST)      │  │  Google SSO    │ │
-│  └──────┬───────┘  └──────┬───────┘  └───────────────┘  │
-│         │                 │                              │
-│  ┌──────┴─────────────────┴──────────────────────────┐  │
-│  │              Service Layer                         │  │
-│  │  AgentExecutor · WorkflowEngine · ApprovalService  │  │
-│  │  CostTracking · Notifications · CrashRecovery     │  │
-│  └──────────────────────┬────────────────────────────┘  │
-│                         │                                │
-│  ┌──────────────────────┴────────────────────────────┐  │
-│  │            Claude Runtime (Anthropic SDK)          │  │
-│  │  Tool calls ──► ToolProvider ──► MCP Registry     │  │
-│  │  Built-in web search (web_search_20250305)        │  │
-│  └──────────────────────┬────────────────────────────┘  │
-│                         │                                │
-│  ┌──────────────────────┴────────────────────────────┐  │
-│  │           Integration Adapters                     │  │
-│  │  Slack · Apollo · HubSpot · Asana · Google · GA   │  │
-│  └───────────────────────────────────────────────────┘  │
-│                                                         │
-│  ┌─────────────┐  ┌──────────────┐  ┌───────────────┐  │
-│  │  PostgreSQL  │  │    Redis     │  │  BullMQ       │  │
-│  │  (Prisma)    │  │  (ioredis)   │  │  (Polling)    │  │
-│  └─────────────┘  └──────────────┘  └───────────────┘  │
-└─────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                      Next.js App (16)                         │
+│  ┌──────────────┐  ┌──────────────┐  ┌────────────────────┐  │
+│  │  Dashboard UI │  │  API Routes  │  │  Auth (NextAuth)   │  │
+│  │  (React 19)   │  │  (REST)      │  │  Google SSO        │  │
+│  └──────┬───────┘  └──────┬───────┘  └────────────────────┘  │
+│         │                 │                                   │
+│  ┌──────┴─────────────────┴───────────────────────────────┐  │
+│  │                  Service Layer                          │  │
+│  │  AgentExecutor · WorkflowEngine · ApprovalService       │  │
+│  │  CostTracking · Notifications · CrashRecovery          │  │
+│  │  ChatService · SlackManifestService · SlackEventHandler │  │
+│  └──────────────────────┬─────────────────────────────────┘  │
+│                         │                                     │
+│  ┌──────────────────────┴─────────────────────────────────┐  │
+│  │              Claude Runtime (Anthropic SDK)              │  │
+│  │  Tool calls ──► ToolProvider ──► MCP Registry           │  │
+│  │  Built-in web search (web_search_20250305)              │  │
+│  └──────────────────────┬─────────────────────────────────┘  │
+│                         │                                     │
+│  ┌──────────────────────┴─────────────────────────────────┐  │
+│  │                Integration Adapters                     │  │
+│  │  Slack · Apollo · HubSpot · Asana · Google · GA        │  │
+│  └────────────────────────────────────────────────────────┘  │
+│                                                              │
+│  ┌──────────────┐  ┌──────────────┐  ┌────────────────────┐  │
+│  │  PostgreSQL   │  │    Redis     │  │  BullMQ            │  │
+│  │  (Prisma)     │  │  (ioredis)   │  │  (Polling)         │  │
+│  └──────────────┘  └──────────────┘  └────────────────────┘  │
+└──────────────────────────────────────────────────────────────┘
+                              ▲
+                              │ Events API (webhooks)
+                              │ OAuth callbacks
+                              ▼
+                    ┌──────────────────┐
+                    │  Slack Workspace  │
+                    │  Per-persona apps │
+                    │  #channel threads │
+                    └──────────────────┘
 ```
 
 ---
@@ -87,12 +98,16 @@ src/
 │   │   ├── workflows/                # Workflow template management
 │   │   ├── skills/                   # Skill marketplace CRUD
 │   │   ├── personas/                 # Persona management
+│   │   │   └── [id]/slack-app/       # Per-persona Slack app creation + status
 │   │   ├── approvals/                # Approval request handling
 │   │   ├── integrations/             # Credential storage and health checks
+│   │   │   └── slack/oauth/callback/ # Slack OAuth callback (bot token exchange)
+│   │   ├── workspace/slack-config/   # Admin workspace config (config token storage)
 │   │   ├── tools/                    # Available tool listing
 │   │   ├── audit/                    # Audit log retrieval
 │   │   ├── events/                   # Event stream (webhook-compatible)
 │   │   ├── webhooks/slack/           # Slack interaction handler
+│   │   │   └── events/              # Slack Events API (bidirectional chat)
 │   │   └── auth/[...nextauth]/       # NextAuth handlers
 │   └── dashboard/                    # UI pages
 │       ├── agents/                   # Agent list, create, detail/control
@@ -125,9 +140,12 @@ src/
 │   │   ├── workflow-engine.ts        # Stage evaluation and transitions
 │   │   ├── workflow-definition-resolver.ts  # Skill-to-stage compilation
 │   │   ├── approval.ts              # Approval gates with escalation
+│   │   ├── chat-service.ts          # Callback-based agentic chat (HTTP + Slack)
 │   │   ├── cost-tracking.ts         # Budget enforcement with Slack alerts
 │   │   ├── polling-engine.ts        # BullMQ recurring job scheduler
 │   │   ├── notification-service.ts  # Slack notifications (Block Kit)
+│   │   ├── slack-manifest.ts        # Slack Manifest API (app lifecycle)
+│   │   ├── slack-event-handler.ts   # Slack Events API message processing
 │   │   ├── crash-recovery.ts        # Stalled agent detection and recovery
 │   │   ├── audit-log.ts             # Complete action audit trail
 │   │   ├── knowledge-base.ts        # Persona knowledge management
@@ -241,6 +259,12 @@ Authentication is restricted to `@blueorange.digital` email addresses. Google OA
 |----------|-------------|
 | `ANTHROPIC_API_KEY` | Anthropic API key for Claude. Used by the agent runtime and as a fallback for the Claude integration. |
 
+### Slack Integration
+
+| Variable | Description |
+|----------|-------------|
+| `NEXT_PUBLIC_APP_URL` | Public URL where Slack can reach your app (required for Events API webhooks and OAuth callbacks). For local dev, use a tunnel like ngrok. |
+
 ### Optional
 
 | Variable | Description |
@@ -263,6 +287,16 @@ The database uses PostgreSQL with Prisma ORM. Key models:
 | `WorkflowTemplate` | Ordered sequences of skills forming multi-stage workflows |
 | `WorkflowSkill` | Join table linking skills to workflows with position and rejection routing |
 | `AgentInstance` | Running agent with state machine, budget, and polling config |
+
+### Slack Integration Models
+
+| Model | Purpose |
+|-------|---------|
+| `SlackApp` | Per-persona Slack app credentials (1:1 with Persona). Stores encrypted botToken, clientId, clientSecret, signingSecret, channelId, and OAuth state |
+| `SlackWorkspaceConfig` | Workspace-level config token for Manifest API operations (one per workspace, ADMIN-managed) |
+| `SlackThreadMapping` | Maps Slack thread timestamps to ChatConversation records for cross-platform continuity |
+| `SlackUserMapping` | Caches Slack user ID to Helm user ID mappings to avoid per-message `users.info` API calls |
+| `ChatConversation` | Tracks chat conversations across web and Slack. Links to persona and optionally to an agent instance |
 
 ### Supporting Models
 
@@ -291,7 +325,7 @@ CREATED ──► RUNNING ──► COMPLETED
 
 ### Personas
 
-A persona is an AI agent identity. It has a name, personality configuration, optional Slack channel for notifications, and a default workflow. A user can own multiple personas.
+A persona is an AI agent identity. It has a name, personality configuration, and a default workflow. A user can own multiple personas. Each persona can optionally have a dedicated Slack app (with matching name and avatar) that enables bidirectional chat — users message the persona in Slack and receive AI-generated responses in real time. See [Slack Per-Persona Apps](#slack-per-persona-apps) for setup.
 
 ### Skills
 
@@ -404,6 +438,157 @@ All adapters are registered in the `MCPRegistry` at startup. The registry provid
 
 ---
 
+## Slack Per-Persona Apps
+
+Helm creates a dedicated Slack bot app for each persona using Slack's [App Manifest API](https://api.slack.com/reference/manifests). Each persona's Slack app has the persona's name and avatar, its own channel, and supports bidirectional agentic chat — users message the bot in Slack and receive AI-generated responses powered by the same ChatService that handles web chat.
+
+### Architecture
+
+```
+┌─────────────┐    Manifest API     ┌───────────────────┐
+│  Helm Admin  │ ──────────────────► │  Slack Workspace   │
+│  (one-time)  │  config token       │                    │
+└─────────────┘                      │  ┌──────────────┐ │
+                                     │  │ Persona App 1 │ │
+┌─────────────┐    OAuth install     │  │ #jason-bdr    │ │
+│  Helm App    │ ◄──────────────────►│  ├──────────────┤ │
+│  (per-persona│    bot token        │  │ Persona App 2 │ │
+│   setup)     │                     │  │ #sarah-cs     │ │
+└──────┬──────┘                      │  └──────────────┘ │
+       │                             └────────┬──────────┘
+       │                                      │
+       │  Events API (webhook)                │
+       ◄──────────────────────────────────────┘
+       │
+       ▼
+  ChatService (callback-based)
+  ├── HTTP: NDJSON streaming (web chat)
+  └── Slack: chat.postMessage + debounced chat.update
+```
+
+**Key components:**
+
+| Service | Purpose |
+|---------|---------|
+| `SlackManifestService` | Creates/deletes Slack apps via Manifest API, manages config token rotation |
+| `ChatService` | Callback-based agentic chat loop shared by web and Slack transports |
+| `SlackEventHandler` | Processes incoming Slack messages, resolves users, dispatches to ChatService |
+| `NotificationService` | Sends workflow notifications using per-persona bot tokens (Priority 1) or shared credentials |
+
+### Setup
+
+#### Prerequisites
+
+- A Slack workspace on a **paid plan** (for unlimited third-party apps)
+- `CREDENTIAL_ENCRYPTION_KEY` set in your environment (see [Environment Variables](#environment-variables))
+- `NEXT_PUBLIC_APP_URL` set to a publicly reachable URL (Slack must reach your webhook endpoint)
+
+For local development, use a tunnel:
+
+```bash
+# ngrok
+ngrok http 3000
+# Then set NEXT_PUBLIC_APP_URL=https://your-subdomain.ngrok-free.app
+```
+
+#### Step 1: Generate a Slack Configuration Token
+
+Configuration tokens authorize Helm to create and manage Slack apps on your workspace via the Manifest API.
+
+1. Go to **https://api.slack.com/apps** and sign in to your workspace
+2. Navigate to **Your Organizations** in the left sidebar, or go directly to https://api.slack.com/authentication/config-tokens
+3. Click **Generate Token** for your workspace
+4. Copy the two values:
+   - **Access Token** (`xoxe.xoxp-...`) — the config token
+   - **Refresh Token** (`xoxe-1-...`) — used for auto-rotation (tokens expire every 12 hours)
+
+#### Step 2: Save the Workspace Configuration
+
+As an ADMIN user, save the tokens via the API. Helm encrypts them at rest and auto-rotates before expiry.
+
+```bash
+curl -X PUT https://<your-app-url>/api/workspace/slack-config \
+  -H "Content-Type: application/json" \
+  -H "Cookie: <your-session-cookie>" \
+  -d '{
+    "configToken": "xoxe.xoxp-1-YOUR-CONFIG-TOKEN",
+    "refreshToken": "xoxe-1-YOUR-REFRESH-TOKEN"
+  }'
+```
+
+Expected response:
+
+```json
+{
+  "workspaceId": "T12345",
+  "workspaceName": "Your Workspace",
+  "status": "connected"
+}
+```
+
+You can verify the configuration at any time:
+
+```bash
+curl https://<your-app-url>/api/workspace/slack-config \
+  -H "Cookie: <your-session-cookie>"
+```
+
+#### Step 3: Create a Slack App for a Persona
+
+Once the workspace is configured, create a dedicated Slack app for any persona:
+
+```bash
+curl -X POST https://<your-app-url>/api/personas/<PERSONA_ID>/slack-app \
+  -H "Cookie: <your-session-cookie>"
+```
+
+This calls the Slack Manifest API to create a new app with the persona's name, required bot scopes, and your Events API webhook URL. It returns:
+
+```json
+{
+  "slackApp": { "id": "...", "slackAppId": "A123...", "status": "PENDING_INSTALL" },
+  "oauthUrl": "https://slack.com/oauth/v2/authorize?client_id=...&scope=...&state=..."
+}
+```
+
+#### Step 4: Install the App (One Click)
+
+Open the `oauthUrl` in a browser. This is the **only manual step per persona** — Slack requires user consent to install an app. After clicking "Allow", the OAuth callback automatically:
+
+1. Exchanges the authorization code for a bot token
+2. Creates a `#persona-name` channel (with collision handling if the name is taken)
+3. Posts a welcome message in the channel
+4. Stores the encrypted bot token and marks the app as `ACTIVE`
+
+#### Step 5: Start Chatting
+
+Once the app is active, any message sent in the persona's Slack channel triggers:
+
+1. Slack sends an event to `POST /api/webhooks/slack/events`
+2. The webhook verifies the HMAC-SHA256 signature and returns a 200 ACK within 3 seconds
+3. Async processing (via Next.js `after()`) resolves the Slack user, finds or creates a conversation, and calls `ChatService`
+4. The persona's AI response streams back as Slack messages (initial `chat.postMessage` followed by debounced `chat.update` calls)
+
+Workflow campaign threads also appear in the persona's channel, creating a unified view of all agent activity.
+
+### Thread Organization
+
+Each workflow/campaign gets its own thread in the persona's Slack channel:
+
+- **Campaign threads**: Created by `NotificationService.initializeThread()` when a campaign starts. Stage completions, daily digests, and alerts appear as threaded replies.
+- **Direct chat threads**: Created when a user messages the bot. Each new top-level conversation maps to a `SlackThreadMapping` record for cross-platform continuity (messages sent via Slack appear in the web chat and vice versa).
+
+### Security
+
+- **HMAC-SHA256 signature verification** on every incoming webhook (per-app signing secrets)
+- **Timestamp staleness rejection** (events older than 5 minutes are rejected)
+- **AES-256-GCM encryption** for all stored credentials (bot tokens, client secrets, config tokens)
+- **CSRF-safe OAuth state** with 10-minute TTL
+- **Bot self-message filtering** to prevent infinite loops
+- **ADMIN-only** workspace configuration endpoint
+
+---
+
 ## API Reference
 
 All API routes require authentication via NextAuth session. Role-based access control enforces permissions.
@@ -444,6 +629,9 @@ All API routes require authentication via NextAuth session. Role-based access co
 | `POST` | `/api/personas` | Create persona | OWNER+ |
 | `GET` | `/api/personas/[id]` | Persona details | All |
 | `PUT` | `/api/personas/[id]` | Update persona | OWNER+ |
+| `DELETE` | `/api/personas/[id]` | Delete persona (archives Slack channel, deletes Slack app) | OWNER+ |
+| `POST` | `/api/personas/[id]/slack-app` | Create dedicated Slack app for persona | OWNER+ |
+| `GET` | `/api/personas/[id]/slack-app` | Get Slack app status for persona | All |
 
 ### Approvals
 
@@ -463,6 +651,20 @@ All API routes require authentication via NextAuth session. Role-based access co
 | `POST` | `/api/integrations/[name]/credentials` | Store encrypted credentials | OWNER+ |
 | `GET` | `/api/integrations/[name]/health` | Single integration health check | All |
 
+### Workspace Configuration
+
+| Method | Path | Description | Role |
+|--------|------|-------------|------|
+| `PUT` | `/api/workspace/slack-config` | Store encrypted Slack config token for Manifest API | ADMIN |
+| `GET` | `/api/workspace/slack-config` | Check workspace Slack configuration status | ADMIN |
+
+### Slack Integration
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/integrations/slack/oauth/callback` | OAuth callback for Slack app installation |
+| `POST` | `/api/webhooks/slack/events` | Slack Events API webhook (bidirectional chat) |
+
 ### Other
 
 | Method | Path | Description |
@@ -470,7 +672,7 @@ All API routes require authentication via NextAuth session. Role-based access co
 | `GET` | `/api/tools` | List all available tools across adapters |
 | `GET` | `/api/audit` | Audit log entries |
 | `GET` | `/api/events` | Event stream |
-| `POST` | `/api/webhooks/slack` | Slack interaction handler |
+| `POST` | `/api/webhooks/slack` | Slack interaction handler (legacy) |
 
 ---
 

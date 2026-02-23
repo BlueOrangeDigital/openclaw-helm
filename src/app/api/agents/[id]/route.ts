@@ -3,6 +3,9 @@ import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { UpdateAgentStateSchema, UpdateAgentThresholdsSchema } from "@/lib/validation";
 import { AgentLifecycleService } from "@/server/services/agent-lifecycle";
+import { NotificationService } from "@/server/services/notification-service";
+import { SlackAdapter } from "@/server/integrations/slack/adapter";
+import { CredentialStore } from "@/server/integrations/credential-store";
 
 export async function GET(
   _request: NextRequest,
@@ -127,6 +130,26 @@ export async function PATCH(
       parsed.data.state,
       session.user.id,
     );
+
+    // Initialize Slack thread when agent transitions to RUNNING
+    if (parsed.data.state === "RUNNING" && !updated.slackThreadTs) {
+      try {
+        let credentialStore: CredentialStore | undefined;
+        try {
+          credentialStore = new CredentialStore(prisma);
+        } catch {
+          // CREDENTIAL_ENCRYPTION_KEY not configured — proceed without credential store
+        }
+        const notificationService = new NotificationService(
+          prisma,
+          new SlackAdapter(),
+          credentialStore,
+        );
+        await notificationService.initializeThread(id);
+      } catch (error) {
+        console.error("Failed to initialize Slack thread:", error);
+      }
+    }
 
     return NextResponse.json(updated);
   } catch (error) {

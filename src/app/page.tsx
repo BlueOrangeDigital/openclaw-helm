@@ -1,3 +1,7 @@
-export default function Home() {
-  return <h1>Agent Orchestration Platform</h1>;
+import { auth } from "@/lib/auth";
+import { LandingContent } from "@/components/landing-content";
+
+export default async function Home() {
+  const session = await auth();
+  return <LandingContent isLoggedIn={!!session?.user} />;
 }

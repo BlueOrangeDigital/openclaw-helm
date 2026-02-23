@@ -64,6 +64,20 @@ describe("PUT /api/integrations/[name]/credentials", () => {
     });
   });
 
+  it("saves credentials when wrapped in credentials key (UI format)", async () => {
+    const response = await PUT(
+      makeRequest({ credentials: { botToken: "xoxb-wrapped-token" } }),
+      makeParams("slack"),
+    );
+
+    expect(response.status).toBe(200);
+    const json = await response.json();
+    expect(json).toEqual({ name: "slack", status: "NOT_CONFIGURED" });
+    expect(mockStore).toHaveBeenCalledWith("user-1", "slack", {
+      botToken: "xoxb-wrapped-token",
+    });
+  });
+
   it("returns 400 for invalid integration name", async () => {
     const response = await PUT(
       makeRequest({ apiKey: "key" }),

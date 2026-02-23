@@ -67,7 +67,6 @@ export function ChatInterface({
     setInput("");
     setStreaming(true);
 
-    // Create placeholder assistant message
     const assistantId = `temp-assistant-${Date.now()}`;
     const assistantMessage: Message = {
       id: assistantId,
@@ -198,10 +197,10 @@ export function ChatInterface({
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" style={{ background: "#F7F5F0" }}>
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && (
-          <p className="text-center text-sm text-gray-400 pt-8">
+          <p className="text-center text-sm pt-8" style={{ color: "#94A3B8" }}>
             Start a conversation with your agent.
           </p>
         )}
@@ -211,11 +210,12 @@ export function ChatInterface({
             className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
           >
             <div
-              className={`max-w-[75%] rounded-lg px-4 py-2 ${
+              className="max-w-[75%] rounded-lg px-4 py-2"
+              style={
                 msg.role === "user"
-                  ? "bg-blue-600 text-white"
-                  : "border border-gray-200 bg-white text-gray-900"
-              }`}
+                  ? { background: "#0F1D2F", color: "#FFFFFF" }
+                  : { background: "#FFFFFF", color: "#0F1D2F", border: "1px solid rgba(15,29,47,0.08)" }
+              }
             >
               {msg.role === "user" ? (
                 <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
@@ -240,7 +240,7 @@ export function ChatInterface({
         ))}
       </div>
 
-      <div className="border-t border-gray-200 bg-white p-4">
+      <div className="p-4" style={{ borderTop: "1px solid rgba(15,29,47,0.08)", background: "#FFFFFF" }}>
         <div className="flex gap-2">
           <input
             type="text"
@@ -249,14 +249,16 @@ export function ChatInterface({
             onKeyDown={handleKeyDown}
             placeholder="Type a message..."
             disabled={streaming}
-            className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
+            className="flex-1 rounded-md px-3 py-2 text-sm shadow-sm focus:outline-none focus:border-[#FF6B2C] focus:ring-1 focus:ring-[#FF6B2C] disabled:opacity-50"
+            style={{ border: "1px solid rgba(15,29,47,0.15)", color: "#0F1D2F" }}
           />
           <button
             type="button"
             onClick={handleSend}
             disabled={!input.trim() || streaming}
             aria-label="Send"
-            className="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
+            className="inline-flex items-center rounded-md px-3 py-2 text-white disabled:opacity-50"
+            style={{ background: "#FF6B2C" }}
           >
             <Send className="h-4 w-4" />
           </button>

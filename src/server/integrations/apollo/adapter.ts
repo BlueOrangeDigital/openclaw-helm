@@ -2,11 +2,9 @@ import { BaseAdapter, ToolDefinition } from "../base-adapter";
 
 export class ApolloAdapter extends BaseAdapter {
   readonly name = "apollo";
-  private credentials: Record<string, string> = {};
 
   async healthCheck(credentials: Record<string, string>): Promise<boolean> {
     try {
-      this.credentials = credentials;
       const response = await fetch("https://api.apollo.io/v1/auth/health", {
         headers: {
           "X-Api-Key": credentials.apiKey,
@@ -19,18 +17,19 @@ export class ApolloAdapter extends BaseAdapter {
   }
 
   async callTool(method: string, params: Record<string, unknown>, credentials?: Record<string, string>): Promise<unknown> {
-    if (credentials) this.credentials = credentials;
+    const creds = credentials ?? {};
     switch (method) {
       case "searchPeople":
-        return this.searchPeople(params);
+        return this.searchPeople(params, creds);
       case "enrichCompany":
-        return this.enrichCompany(params.domain as string);
+        return this.enrichCompany(params.domain as string, creds);
       case "createContact":
-        return this.createContact(params.data as Record<string, unknown>);
+        return this.createContact(params.data as Record<string, unknown>, creds);
       case "manageSequence":
         return this.manageSequence(
           params.action as string,
           params.params as Record<string, unknown>,
+          creds,
         );
       default:
         throw new Error(`Unknown method: ${method}`);
@@ -122,7 +121,7 @@ export class ApolloAdapter extends BaseAdapter {
     ];
   }
 
-  private async searchPeople(params: Record<string, unknown>): Promise<unknown> {
+  private async searchPeople(params: Record<string, unknown>, credentials: Record<string, string>): Promise<unknown> {
     const body: Record<string, unknown> = {};
     if (params.person_titles) body.person_titles = params.person_titles;
     if (params.person_locations) body.person_locations = params.person_locations;
@@ -136,7 +135,7 @@ export class ApolloAdapter extends BaseAdapter {
     const response = await fetch("https://api.apollo.io/api/v1/mixed_people/api_search", {
       method: "POST",
       headers: {
-        "X-Api-Key": this.credentials.apiKey,
+        "X-Api-Key": credentials.apiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
@@ -148,24 +147,24 @@ export class ApolloAdapter extends BaseAdapter {
     return response.json();
   }
 
-  private async enrichCompany(domain: string): Promise<unknown> {
+  private async enrichCompany(domain: string, credentials: Record<string, string>): Promise<unknown> {
     const url = new URL("https://api.apollo.io/v1/organizations/enrich");
     url.searchParams.set("domain", domain);
     const response = await fetch(url.toString(), {
       method: "GET",
       headers: {
-        "X-Api-Key": this.credentials.apiKey,
+        "X-Api-Key": credentials.apiKey,
       },
     });
     if (!response.ok) throw new Error(`Apollo API error: ${response.status}`);
     return response.json();
   }
 
-  private async createContact(data: Record<string, unknown>): Promise<unknown> {
+  private async createContact(data: Record<string, unknown>, credentials: Record<string, string>): Promise<unknown> {
     const response = await fetch("https://api.apollo.io/v1/contacts", {
       method: "POST",
       headers: {
-        "X-Api-Key": this.credentials.apiKey,
+        "X-Api-Key": credentials.apiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(data),
@@ -177,11 +176,12 @@ export class ApolloAdapter extends BaseAdapter {
   private async manageSequence(
     action: string,
     params: Record<string, unknown>,
+    credentials: Record<string, string>,
   ): Promise<unknown> {
     const response = await fetch(`https://api.apollo.io/v1/emailer_campaigns/${action}`, {
       method: "POST",
       headers: {
-        "X-Api-Key": this.credentials.apiKey,
+        "X-Api-Key": credentials.apiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(params),

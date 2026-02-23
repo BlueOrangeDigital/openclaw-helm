@@ -8,9 +8,14 @@ const mockLifecycle: AgentLifecycleService = {
   transition: vi.fn(),
 } as unknown as AgentLifecycleService;
 
+const mockPollingEngine = {
+  cancelEscalation: vi.fn(),
+};
+
 const mockPrisma = {
   approvalRequest: {
     create: vi.fn(),
+    findUnique: vi.fn(),
     findUniqueOrThrow: vi.fn(),
     update: vi.fn(),
     findMany: vi.fn(),
@@ -36,9 +41,13 @@ const baseApproval: ApprovalRequest = {
 describe("ApprovalService", () => {
   let service: ApprovalService;
 
+  let serviceWithPolling: ApprovalService;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPollingEngine.cancelEscalation.mockResolvedValue(undefined);
     service = new ApprovalService(mockPrisma, mockLifecycle);
+    serviceWithPolling = new ApprovalService(mockPrisma, mockLifecycle, mockPollingEngine as never);
   });
 
   describe("create", () => {
@@ -164,12 +173,31 @@ describe("ApprovalService", () => {
       });
     });
 
-    it("sets status to ESCALATED when escalation count reaches 2", async () => {
+    it("does not set status to ESCALATED when escalation count is 2 (below threshold)", async () => {
       const onceEscalated = { ...baseApproval, escalationCount: 1 };
       vi.mocked(mockPrisma.approvalRequest.findUniqueOrThrow).mockResolvedValue(onceEscalated);
       vi.mocked(mockPrisma.approvalRequest.update).mockResolvedValue({
         ...onceEscalated,
         escalationCount: 2,
+      });
+
+      const result = await service.escalate("apr_1");
+
+      expect(result.escalationCount).toBe(2);
+      expect(mockPrisma.approvalRequest.update).toHaveBeenCalledWith({
+        where: { id: "apr_1" },
+        data: {
+          escalationCount: 2,
+        },
+      });
+    });
+
+    it("sets status to ESCALATED when escalation count reaches 3", async () => {
+      const twiceEscalated = { ...baseApproval, escalationCount: 2 };
+      vi.mocked(mockPrisma.approvalRequest.findUniqueOrThrow).mockResolvedValue(twiceEscalated);
+      vi.mocked(mockPrisma.approvalRequest.update).mockResolvedValue({
+        ...twiceEscalated,
+        escalationCount: 3,
         status: ApprovalStatus.ESCALATED,
       });
 
@@ -179,18 +207,18 @@ describe("ApprovalService", () => {
       expect(mockPrisma.approvalRequest.update).toHaveBeenCalledWith({
         where: { id: "apr_1" },
         data: {
-          escalationCount: 2,
+          escalationCount: 3,
           status: "ESCALATED",
         },
       });
     });
 
-    it("sets status to ESCALATED when escalation count exceeds 2", async () => {
-      const twiceEscalated = { ...baseApproval, escalationCount: 2 };
-      vi.mocked(mockPrisma.approvalRequest.findUniqueOrThrow).mockResolvedValue(twiceEscalated);
+    it("sets status to ESCALATED when escalation count exceeds 3", async () => {
+      const thriceEscalated = { ...baseApproval, escalationCount: 3 };
+      vi.mocked(mockPrisma.approvalRequest.findUniqueOrThrow).mockResolvedValue(thriceEscalated);
       vi.mocked(mockPrisma.approvalRequest.update).mockResolvedValue({
-        ...twiceEscalated,
-        escalationCount: 3,
+        ...thriceEscalated,
+        escalationCount: 4,
         status: ApprovalStatus.ESCALATED,
       });
 
@@ -214,6 +242,59 @@ describe("ApprovalService", () => {
         },
         orderBy: { createdAt: "asc" },
       });
+    });
+  });
+
+  describe("resolve cancels escalation", () => {
+    it("cancels pending escalation jobs when pollingEngine is provided", async () => {
+      vi.mocked(mockPrisma.approvalRequest.findUniqueOrThrow).mockResolvedValue(baseApproval);
+      vi.mocked(mockPrisma.approvalRequest.update).mockResolvedValue({
+        ...baseApproval,
+        status: ApprovalStatus.APPROVED,
+        resolvedById: "user_1",
+        resolvedAt: new Date(),
+      });
+      vi.mocked(mockLifecycle.transition).mockResolvedValue({} as never);
+
+      await serviceWithPolling.resolve("apr_1", "APPROVED", "user_1");
+
+      expect(mockPollingEngine.cancelEscalation).toHaveBeenCalledWith("apr_1");
+    });
+
+    it("does not call cancelEscalation when pollingEngine is not provided", async () => {
+      vi.mocked(mockPrisma.approvalRequest.findUniqueOrThrow).mockResolvedValue(baseApproval);
+      vi.mocked(mockPrisma.approvalRequest.update).mockResolvedValue({
+        ...baseApproval,
+        status: ApprovalStatus.APPROVED,
+        resolvedById: "user_1",
+        resolvedAt: new Date(),
+      });
+      vi.mocked(mockLifecycle.transition).mockResolvedValue({} as never);
+
+      await service.resolve("apr_1", "APPROVED", "user_1");
+
+      expect(mockPollingEngine.cancelEscalation).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("findById", () => {
+    it("returns approval when found", async () => {
+      vi.mocked((mockPrisma.approvalRequest as unknown as { findUnique: ReturnType<typeof vi.fn> }).findUnique).mockResolvedValue(baseApproval);
+
+      const result = await service.findById("apr_1");
+
+      expect(result).toEqual(baseApproval);
+      expect((mockPrisma.approvalRequest as unknown as { findUnique: ReturnType<typeof vi.fn> }).findUnique).toHaveBeenCalledWith({
+        where: { id: "apr_1" },
+      });
+    });
+
+    it("returns null when not found", async () => {
+      vi.mocked((mockPrisma.approvalRequest as unknown as { findUnique: ReturnType<typeof vi.fn> }).findUnique).mockResolvedValue(null);
+
+      const result = await service.findById("nonexistent");
+
+      expect(result).toBeNull();
     });
   });
 

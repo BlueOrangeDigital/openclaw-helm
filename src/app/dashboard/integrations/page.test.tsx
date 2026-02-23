@@ -52,7 +52,7 @@ describe("IntegrationsPage", () => {
     mockFindFirst.mockResolvedValue(null);
   });
 
-  it("renders all 8 integration cards", async () => {
+  it("renders all 11 integration cards", async () => {
     const page = await IntegrationsPage();
     render(page);
 
@@ -64,6 +64,9 @@ describe("IntegrationsPage", () => {
     expect(screen.getByTestId("card-asana")).toBeDefined();
     expect(screen.getByTestId("card-claude-code")).toBeDefined();
     expect(screen.getByTestId("card-web-research")).toBeDefined();
+    expect(screen.getByTestId("card-luma")).toBeDefined();
+    expect(screen.getByTestId("card-zest")).toBeDefined();
+    expect(screen.getByTestId("card-sanity")).toBeDefined();
   });
 
   it("shows NOT_CONFIGURED for all integrations when no data exists", async () => {

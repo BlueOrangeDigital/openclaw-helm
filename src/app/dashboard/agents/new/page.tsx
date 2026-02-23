@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { AgentForm } from "@/components/agent-form";
@@ -23,21 +24,30 @@ export default async function NewAgentPage() {
   return (
     <div>
       <div className="mb-6 flex items-center gap-3">
-        <a
+        <Link
           href="/dashboard/agents"
-          className="text-sm text-gray-500 hover:text-gray-700"
+          className="text-sm hover:opacity-70"
+          style={{ color: "#94A3B8" }}
         >
           &larr; Back
-        </a>
-        <h1 className="text-2xl font-bold text-gray-900">New Agent</h1>
+        </Link>
+        <h1
+          className="text-2xl font-bold"
+          style={{ fontFamily: "'Syne', sans-serif", color: "#0F1D2F" }}
+        >
+          New Agent
+        </h1>
       </div>
 
       {personas.length === 0 ? (
-        <div className="rounded-md bg-yellow-50 p-4 text-sm text-yellow-800">
+        <div
+          className="rounded-md p-4 text-sm"
+          style={{ background: "rgba(255,107,44,0.08)", color: "#FF6B2C" }}
+        >
           You need to{" "}
-          <a href="/dashboard/personas/new" className="font-medium underline">
+          <Link href="/dashboard/personas/new" className="font-medium underline">
             create a persona
-          </a>{" "}
+          </Link>{" "}
           first before creating an agent.
         </div>
       ) : (

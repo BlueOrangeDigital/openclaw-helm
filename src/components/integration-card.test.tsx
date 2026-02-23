@@ -38,24 +38,24 @@ describe("IntegrationCard", () => {
     renderCard({ status: "NOT_CONFIGURED" });
     const badge = screen.getByTestId("status-badge");
     expect(badge).toHaveTextContent("NOT_CONFIGURED");
-    expect(badge.className).toContain("bg-gray-100");
-    expect(badge.className).toContain("text-gray-600");
+    expect(badge.style.background).toContain("rgba(15");
+    expect(badge.style.color).toBe("rgb(148, 163, 184)");
   });
 
   it("shows CONNECTED badge (green) when status is CONNECTED", () => {
     renderCard({ status: "CONNECTED" });
     const badge = screen.getByTestId("status-badge");
     expect(badge).toHaveTextContent("CONNECTED");
-    expect(badge.className).toContain("bg-green-100");
-    expect(badge.className).toContain("text-green-700");
+    expect(badge.style.background).toContain("rgba(22");
+    expect(badge.style.color).toBe("rgb(22, 163, 74)");
   });
 
   it("shows FAILED badge (red) when status is FAILED", () => {
     renderCard({ status: "FAILED" });
     const badge = screen.getByTestId("status-badge");
     expect(badge).toHaveTextContent("FAILED");
-    expect(badge.className).toContain("bg-red-100");
-    expect(badge.className).toContain("text-red-700");
+    expect(badge.style.background).toContain("rgba(220");
+    expect(badge.style.color).toBe("rgb(220, 38, 38)");
   });
 
   it("expands form on click for non-Google integrations", () => {

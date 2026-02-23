@@ -17,14 +17,14 @@ export interface SkillCardProps {
   isAdmin: boolean;
 }
 
-const categoryColors: Record<string, string> = {
-  RESEARCH: "bg-purple-100 text-purple-700",
-  OUTREACH: "bg-blue-100 text-blue-700",
-  CONTENT: "bg-green-100 text-green-700",
-  CRM: "bg-orange-100 text-orange-700",
-  ANALYTICS: "bg-indigo-100 text-indigo-700",
-  MONITORING: "bg-yellow-100 text-yellow-700",
-  OTHER: "bg-gray-100 text-gray-600",
+const categoryStyles: Record<string, { bg: string; color: string }> = {
+  RESEARCH: { bg: "rgba(147,51,234,0.1)", color: "#9333EA" },
+  OUTREACH: { bg: "rgba(255,107,44,0.1)", color: "#FF6B2C" },
+  CONTENT: { bg: "rgba(22,163,74,0.1)", color: "#16A34A" },
+  CRM: { bg: "rgba(234,88,12,0.1)", color: "#EA580C" },
+  ANALYTICS: { bg: "rgba(79,70,229,0.1)", color: "#4F46E5" },
+  MONITORING: { bg: "rgba(202,138,4,0.1)", color: "#CA8A04" },
+  OTHER: { bg: "rgba(15,29,47,0.06)", color: "#94A3B8" },
 };
 
 export function SkillCard({ skill, isAdmin }: SkillCardProps) {
@@ -33,6 +33,7 @@ export function SkillCard({ skill, isAdmin }: SkillCardProps) {
 
   const toolList = Array.isArray(skill.tools) ? skill.tools : [];
   const toolCount = toolList.length;
+  const cat = categoryStyles[skill.category] ?? categoryStyles.OTHER;
 
   async function handleArchive() {
     setArchiving(true);
@@ -52,22 +53,28 @@ export function SkillCard({ skill, isAdmin }: SkillCardProps) {
 
   return (
     <div
-      className="rounded-lg border border-gray-200 bg-white p-5 transition-shadow hover:shadow-md"
+      className="rounded-lg bg-white p-5 transition-shadow hover:shadow-md"
+      style={{ border: "1px solid rgba(15,29,47,0.08)" }}
       data-testid="skill-card"
     >
       <div className="flex items-start justify-between">
-        <h3 className="font-semibold text-gray-900">{skill.name}</h3>
+        <h3 className="font-semibold" style={{ color: "#0F1D2F" }}>
+          {skill.name}
+        </h3>
         <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${categoryColors[skill.category] ?? "bg-gray-100 text-gray-600"}`}
+          className="rounded-full px-2.5 py-0.5 text-xs font-medium"
+          style={{ background: cat.bg, color: cat.color }}
           data-testid="category-badge"
         >
           {skill.category}
         </span>
       </div>
 
-      <p className="mt-2 text-sm text-gray-500">{skill.description}</p>
+      <p className="mt-2 text-sm" style={{ color: "#94A3B8" }}>
+        {skill.description}
+      </p>
 
-      <p className="mt-3 text-xs text-gray-400" data-testid="tool-count">
+      <p className="mt-3 text-xs" style={{ color: "#94A3B8" }} data-testid="tool-count">
         {toolCount} {toolCount === 1 ? "tool" : "tools"}
       </p>
 
@@ -75,7 +82,8 @@ export function SkillCard({ skill, isAdmin }: SkillCardProps) {
         <div className="mt-4 flex gap-3">
           <Link
             href={`/dashboard/skills/${skill.id}/edit`}
-            className="text-sm font-medium text-blue-600 hover:underline"
+            className="text-sm font-medium"
+            style={{ color: "#FF6B2C" }}
             data-testid="edit-link"
           >
             Edit
@@ -84,7 +92,8 @@ export function SkillCard({ skill, isAdmin }: SkillCardProps) {
             type="button"
             onClick={handleArchive}
             disabled={archiving}
-            className="text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+            className="text-sm font-medium disabled:opacity-50"
+            style={{ color: "#DC2626" }}
             data-testid="archive-button"
           >
             {archiving ? "Archiving..." : "Archive"}

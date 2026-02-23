@@ -5,6 +5,8 @@ import { ApprovalService } from "@/server/services/approval";
 import { AgentLifecycleService } from "@/server/services/agent-lifecycle";
 import { InteractionHandler } from "@/server/integrations/slack/interaction-handler";
 
+const MAX_TIMESTAMP_AGE_SECONDS = 300;
+
 function verifySlackSignature(
   body: string,
   timestamp: string,
@@ -21,11 +23,24 @@ function verifySlackSignature(
   return crypto.timingSafeEqual(Buffer.from(computed), Buffer.from(signature));
 }
 
+function isTimestampValid(timestamp: string): boolean {
+  const now = Math.floor(Date.now() / 1000);
+  const ts = parseInt(timestamp, 10);
+  return !isNaN(ts) && Math.abs(now - ts) <= MAX_TIMESTAMP_AGE_SECONDS;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const rawBody = await request.text();
     const timestamp = request.headers.get("X-Slack-Request-Timestamp") ?? "";
     const signature = request.headers.get("X-Slack-Signature") ?? "";
+
+    if (!isTimestampValid(timestamp)) {
+      return NextResponse.json(
+        { error: "Stale timestamp" },
+        { status: 401 },
+      );
+    }
 
     if (!verifySlackSignature(rawBody, timestamp, signature)) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });

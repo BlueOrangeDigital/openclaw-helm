@@ -34,8 +34,40 @@ model User {
   createdSkills          Skill[]                @relation("SkillCreatedBy")
   chatConversations      ChatConversation[]
   costEvents             CostEvent[]
+  profile                UserProfile?
+  slackUserMappings      SlackUserMapping[]
+  slackWorkspaceConfigs  SlackWorkspaceConfig[]
 
   @@map("users")
+}
+
+model UserProfile {
+  id                  String   @id @default(cuid())
+  userId              String   @unique @map("user_id")
+
+  // Business identity
+  title               String?
+  company             String?
+  companyDescription  String?  @db.Text @map("company_description")
+  industry            String?
+  department          String?
+
+  // Communication style
+  tone                String?
+  formalityLevel      String?  @map("formality_level")
+  preferredSignOff    String?  @map("preferred_sign_off")
+  writingStyleSummary String?  @db.Text @map("writing_style_summary")
+  sampleWriting       Json     @default("[]") @map("sample_writing")
+
+  // Onboarding state
+  onboardingCompleted Boolean  @default(false) @map("onboarding_completed")
+
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
 }
 
 model Account {
@@ -105,6 +137,8 @@ model Persona {
   agentInstances     AgentInstance[]
   knowledgeDocuments KnowledgeDocument[]
   driveSyncConfigs   DriveSyncConfig[]
+  slackApp           SlackApp?
+  chatConversations  ChatConversation[]
 
   @@map("personas")
 }
@@ -143,6 +177,7 @@ model AgentInstance {
   costPauseThreshold      Decimal    @default(100.0) @map("cost_pause_threshold") @db.Decimal(5, 2)
   costWarningNotifiedAt   DateTime?  @map("cost_warning_notified_at")
   pollingIntervalMin      Int        @default(30) @map("polling_interval_minutes")
+  slackThreadTs           String?    @map("slack_thread_ts")
   lastActivityAt       DateTime?  @map("last_activity_at")
   createdAt            DateTime   @default(now()) @map("created_at")
   updatedAt            DateTime   @updatedAt @map("updated_at")
@@ -152,9 +187,11 @@ model AgentInstance {
   approvalRequests   ApprovalRequest[]
   auditLogs          AuditLog[]
   sharedStates       SharedState[]
-  chatConversations  ChatConversation[]
-  costEvents         CostEvent[]
+  chatConversations   ChatConversation[]
+  costEvents          CostEvent[]
+  slackThreadMappings SlackThreadMapping[]
 
+  @@index([personaId, state])
   @@map("agent_instances")
 }
 
@@ -342,6 +379,84 @@ enum IntegrationStatus {
   FAILED
 }
 
+enum SlackAppStatus {
+  PENDING_INSTALL
+  ACTIVE
+  FAILED
+  DELETED
+}
+
+model SlackApp {
+  id            String         @id @default(cuid())
+  personaId     String         @unique @map("persona_id")
+  slackAppId    String         @map("slack_app_id")
+  clientId      String         @map("client_id") @db.Text
+  clientSecret  String         @map("client_secret") @db.Text
+  signingSecret String         @map("signing_secret") @db.Text
+  botToken      String?        @map("bot_token") @db.Text
+  botUserId     String?        @map("bot_user_id")
+  channelId     String?        @map("channel_id")
+  channelName   String?        @map("channel_name")
+  oauthState    String?        @map("oauth_state")
+  oauthStateExpiresAt DateTime? @map("oauth_state_expires_at")
+  status        SlackAppStatus @default(PENDING_INSTALL)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  persona        Persona              @relation(fields: [personaId], references: [id], onDelete: Cascade)
+  threadMappings SlackThreadMapping[]
+
+  @@map("slack_apps")
+}
+
+model SlackThreadMapping {
+  id              String   @id @default(cuid())
+  slackAppId      String   @map("slack_app_id")
+  threadTs        String   @map("thread_ts")
+  channelId       String   @map("channel_id")
+  conversationId  String   @map("conversation_id")
+  agentInstanceId String?  @map("agent_instance_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  slackApp      SlackApp          @relation(fields: [slackAppId], references: [id], onDelete: Cascade)
+  conversation  ChatConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  agentInstance AgentInstance?    @relation(fields: [agentInstanceId], references: [id])
+
+  @@unique([slackAppId, threadTs, channelId])
+  @@index([conversationId])
+  @@map("slack_thread_mappings")
+}
+
+model SlackUserMapping {
+  id               String   @id @default(cuid())
+  slackUserId      String   @map("slack_user_id")
+  slackWorkspaceId String   @map("slack_workspace_id")
+  userId           String   @map("user_id")
+  slackEmail       String   @map("slack_email")
+  resolvedAt       DateTime @default(now()) @map("resolved_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([slackUserId, slackWorkspaceId])
+  @@map("slack_user_mappings")
+}
+
+model SlackWorkspaceConfig {
+  id            String    @id @default(cuid())
+  userId        String?   @map("user_id")
+  workspaceId   String    @unique @map("workspace_id")
+  workspaceName String    @map("workspace_name")
+  configToken   String    @map("config_token") @db.Text
+  refreshToken  String    @map("refresh_token") @db.Text
+  tokenExpiresAt DateTime @map("token_expires_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  admin User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("slack_workspace_configs")
+}
+
 model IntegrationCredential {
   id             String            @id @default(cuid())
   userId         String            @map("user_id")
@@ -360,17 +475,21 @@ model IntegrationCredential {
 
 model ChatConversation {
   id              String   @id @default(cuid())
-  agentInstanceId String   @map("agent_instance_id")
+  agentInstanceId String?  @map("agent_instance_id")
+  personaId       String?  @map("persona_id")
   userId          String   @map("user_id")
   title           String
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  agentInstance AgentInstance @relation(fields: [agentInstanceId], references: [id], onDelete: Cascade)
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages      ChatMessage[]
+  agentInstance      AgentInstance?     @relation(fields: [agentInstanceId], references: [id], onDelete: Cascade)
+  persona            Persona?           @relation(fields: [personaId], references: [id], onDelete: Cascade)
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages           ChatMessage[]
+  slackThreadMappings SlackThreadMapping[]
 
   @@index([agentInstanceId])
+  @@index([personaId])
   @@index([userId])
   @@map("chat_conversations")
 }
@@ -392,7 +511,7 @@ model ChatMessage {
 
 model CostEvent {
   id                 String   @id @default(cuid())
-  agentInstanceId    String   @map("agent_instance_id")
+  agentInstanceId    String?  @map("agent_instance_id")
   userId             String   @map("user_id")
   workflowTemplateId String   @map("workflow_template_id")
   stageName          String?  @map("stage_name")
@@ -402,8 +521,8 @@ model CostEvent {
   model              String   @default("claude-sonnet-4-20250514")
   timestamp          DateTime @default(now())
 
-  agentInstance AgentInstance @relation(fields: [agentInstanceId], references: [id])
-  user          User          @relation(fields: [userId], references: [id])
+  agentInstance AgentInstance? @relation(fields: [agentInstanceId], references: [id])
+  user          User           @relation(fields: [userId], references: [id])
 
   @@index([agentInstanceId, timestamp])
   @@index([userId, timestamp])
