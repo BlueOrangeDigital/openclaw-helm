@@ -88,6 +88,63 @@ const INTEGRATIONS_CONFIG = [
     isGoogleManaged: false,
     fields: [],
   },
+  {
+    name: "luma" as const,
+    displayName: "Luma",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "apiKey",
+        label: "API Key",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
+  {
+    name: "zest" as const,
+    displayName: "Zest",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "baseUrl",
+        label: "Base URL",
+        required: true,
+        type: "text" as const,
+      },
+      {
+        key: "apiKey",
+        label: "API Key",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
+  {
+    name: "sanity" as const,
+    displayName: "Sanity CMS",
+    isGoogleManaged: false,
+    fields: [
+      {
+        key: "projectId",
+        label: "Project ID",
+        required: true,
+        type: "text" as const,
+      },
+      {
+        key: "dataset",
+        label: "Dataset",
+        required: true,
+        type: "text" as const,
+      },
+      {
+        key: "apiToken",
+        label: "API Token",
+        required: true,
+        type: "password" as const,
+      },
+    ],
+  },
 ];
 
 export default async function IntegrationsPage() {

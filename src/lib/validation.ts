@@ -70,7 +70,7 @@ export type SendChatMessageInput = z.infer<typeof SendChatMessageSchema>;
 
 export const INTEGRATION_NAMES = [
   "slack", "apollo", "hubspot", "google", "google-analytics",
-  "asana", "claude-code", "web-research",
+  "asana", "claude-code", "web-research", "luma", "zest", "sanity",
 ] as const;
 
 export type IntegrationName = (typeof INTEGRATION_NAMES)[number];
@@ -116,6 +116,13 @@ const integrationCredentialSchemas: Record<string, z.ZodType> = {
     baseUrl: safeHttpsUrl.optional(),
   }),
   "web-research": z.object({}),
+  luma: z.object({ apiKey: credentialString }),
+  zest: z.object({ baseUrl: safeHttpsUrl, apiKey: credentialString }),
+  sanity: z.object({
+    projectId: credentialString,
+    dataset: credentialString,
+    apiToken: credentialString,
+  }),
 };
 
 export function getCredentialSchema(integration: string): z.ZodType | null {

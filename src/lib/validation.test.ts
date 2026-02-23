@@ -100,8 +100,8 @@ describe("CreateApprovalSchema", () => {
 
 describe("Integration validation", () => {
   describe("INTEGRATION_NAMES", () => {
-    it("contains all 8 integrations", () => {
-      expect(INTEGRATION_NAMES).toHaveLength(8);
+    it("contains all 11 integrations", () => {
+      expect(INTEGRATION_NAMES).toHaveLength(11);
       expect(INTEGRATION_NAMES).toContain("slack");
       expect(INTEGRATION_NAMES).toContain("apollo");
       expect(INTEGRATION_NAMES).toContain("hubspot");
@@ -110,6 +110,9 @@ describe("Integration validation", () => {
       expect(INTEGRATION_NAMES).toContain("asana");
       expect(INTEGRATION_NAMES).toContain("claude-code");
       expect(INTEGRATION_NAMES).toContain("web-research");
+      expect(INTEGRATION_NAMES).toContain("luma");
+      expect(INTEGRATION_NAMES).toContain("zest");
+      expect(INTEGRATION_NAMES).toContain("sanity");
     });
   });
 
@@ -279,6 +282,76 @@ describe("Integration validation", () => {
         const schema = getCredentialSchema("web-research")!;
         const result = schema.safeParse({ apiKey: "wr-key-123" });
         expect(result.success).toBe(true);
+      });
+    });
+
+    describe("Luma credentials", () => {
+      it("accepts valid apiKey", () => {
+        const schema = getCredentialSchema("luma")!;
+        const result = schema.safeParse({ apiKey: "luma-key-123" });
+        expect(result.success).toBe(true);
+      });
+
+      it("rejects missing apiKey", () => {
+        const schema = getCredentialSchema("luma")!;
+        const result = schema.safeParse({});
+        expect(result.success).toBe(false);
+      });
+    });
+
+    describe("Zest credentials", () => {
+      it("accepts valid baseUrl and apiKey", () => {
+        const schema = getCredentialSchema("zest")!;
+        const result = schema.safeParse({
+          baseUrl: "https://zest.example.com",
+          apiKey: "zest-key-123",
+        });
+        expect(result.success).toBe(true);
+      });
+
+      it("rejects missing apiKey", () => {
+        const schema = getCredentialSchema("zest")!;
+        const result = schema.safeParse({ baseUrl: "https://zest.example.com" });
+        expect(result.success).toBe(false);
+      });
+
+      it("rejects non-HTTPS baseUrl", () => {
+        const schema = getCredentialSchema("zest")!;
+        const result = schema.safeParse({
+          baseUrl: "http://zest.example.com",
+          apiKey: "zest-key-123",
+        });
+        expect(result.success).toBe(false);
+      });
+    });
+
+    describe("Sanity credentials", () => {
+      it("accepts valid projectId, dataset, and apiToken", () => {
+        const schema = getCredentialSchema("sanity")!;
+        const result = schema.safeParse({
+          projectId: "proj-1",
+          dataset: "production",
+          apiToken: "sk-sanity-123",
+        });
+        expect(result.success).toBe(true);
+      });
+
+      it("rejects missing apiToken", () => {
+        const schema = getCredentialSchema("sanity")!;
+        const result = schema.safeParse({
+          projectId: "proj-1",
+          dataset: "production",
+        });
+        expect(result.success).toBe(false);
+      });
+
+      it("rejects missing projectId", () => {
+        const schema = getCredentialSchema("sanity")!;
+        const result = schema.safeParse({
+          dataset: "production",
+          apiToken: "sk-sanity-123",
+        });
+        expect(result.success).toBe(false);
       });
     });
 

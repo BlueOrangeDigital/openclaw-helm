@@ -38,12 +38,12 @@ describe("GET /api/integrations", () => {
     mockPrisma.account.findFirst.mockResolvedValue(null);
   });
 
-  it("returns all 8 integrations with NOT_CONFIGURED status when no credentials exist", async () => {
+  it("returns all 11 integrations with NOT_CONFIGURED status when no credentials exist", async () => {
     const response = await GET();
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body.integrations).toHaveLength(8);
+    expect(body.integrations).toHaveLength(11);
     expect(body.integrations.every((i: { status: string }) => i.status === "NOT_CONFIGURED")).toBe(true);
     expect(body.integrations.every((i: { hasCredentials: boolean }) => i.hasCredentials === false)).toBe(true);
 
