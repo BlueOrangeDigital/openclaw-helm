@@ -31,6 +31,12 @@ const mockPrisma = {
   slackThreadMapping: {
     create: vi.fn(),
   },
+  approvalRequest: {
+    update: vi.fn(),
+  },
+  user: {
+    findMany: vi.fn(),
+  },
 } as unknown as PrismaClient;
 
 describe("NotificationService", () => {
@@ -651,6 +657,266 @@ describe("NotificationService", () => {
       await service.sendStageCompletion("agent_1", "research", "Done");
 
       expect(mockCredentialStore.retrieve).toHaveBeenCalledWith("user_1", "slack");
+    });
+  });
+
+  describe("sendApprovalRequest", () => {
+    it("posts approval request to agent's Slack channel", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.callTool).mockResolvedValue({ ts: "msg-ts-1" });
+      vi.mocked((mockPrisma as unknown as { approvalRequest: { update: ReturnType<typeof vi.fn> } }).approvalRequest.update).mockResolvedValue({});
+
+      await service.sendApprovalRequest(
+        "agent_1",
+        "apr_1",
+        "review",
+        "Please review the outreach plan",
+      );
+
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123456",
+          text: expect.stringContaining("review"),
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("stores slackMessageTs on the approval record", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.callTool).mockResolvedValue({ ts: "msg-ts-1" });
+      vi.mocked((mockPrisma as unknown as { approvalRequest: { update: ReturnType<typeof vi.fn> } }).approvalRequest.update).mockResolvedValue({});
+
+      await service.sendApprovalRequest(
+        "agent_1",
+        "apr_1",
+        "review",
+        "Please review",
+      );
+
+      expect((mockPrisma as unknown as { approvalRequest: { update: ReturnType<typeof vi.fn> } }).approvalRequest.update).toHaveBeenCalledWith({
+        where: { id: "apr_1" },
+        data: {
+          slackMessageTs: "msg-ts-1",
+          slackChannelId: "C123456",
+        },
+      });
+    });
+
+    it("posts as thread reply when slackThreadTs exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithThread as never,
+      );
+      vi.mocked(mockSlack.callTool).mockResolvedValue({ ts: "msg-ts-2" });
+      vi.mocked((mockPrisma as unknown as { approvalRequest: { update: ReturnType<typeof vi.fn> } }).approvalRequest.update).mockResolvedValue({});
+
+      await service.sendApprovalRequest(
+        "agent_3",
+        "apr_1",
+        "review",
+        "Please review",
+      );
+
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postThread",
+        expect.objectContaining({
+          channel: "C123456",
+          threadTs: "1234567890.123456",
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("skips when no slackChannelId", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithoutChannel as never,
+      );
+
+      await service.sendApprovalRequest("agent_2", "apr_1", "review", "desc");
+
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
+    });
+
+    it("catches errors and does not throw", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockRejectedValue(
+        new Error("DB error"),
+      );
+
+      await expect(
+        service.sendApprovalRequest("agent_1", "apr_1", "review", "desc"),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe("sendApprovalReminder", () => {
+    it("posts a reminder to the agent's Slack channel", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
+
+      await service.sendApprovalReminder("agent_1", "apr_1", "review", 1);
+
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123456",
+          text: expect.stringContaining("reminder #1"),
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("includes the attempt number in the message", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
+
+      await service.sendApprovalReminder("agent_1", "apr_1", "review", 2);
+
+      const params = vi.mocked(mockSlack.callTool).mock.calls[0][1];
+      expect(JSON.stringify(params)).toContain("reminder #2");
+    });
+
+    it("posts as thread reply when slackThreadTs exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithThread as never,
+      );
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
+
+      await service.sendApprovalReminder("agent_3", "apr_1", "review", 1);
+
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postThread",
+        expect.objectContaining({
+          channel: "C123456",
+          threadTs: "1234567890.123456",
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("skips when no slackChannelId", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithoutChannel as never,
+      );
+
+      await service.sendApprovalReminder("agent_2", "apr_1", "review", 1);
+
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
+    });
+
+    it("catches errors and does not throw", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockRejectedValue(
+        new Error("DB error"),
+      );
+
+      await expect(
+        service.sendApprovalReminder("agent_1", "apr_1", "review", 1),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe("sendApprovalEscalated", () => {
+    it("posts escalation message to agent thread", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
+      vi.mocked((mockPrisma as unknown as { user: { findMany: ReturnType<typeof vi.fn> } }).user.findMany).mockResolvedValue([]);
+
+      await service.sendApprovalEscalated("agent_1", "apr_1", "review");
+
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postMessage",
+        expect.objectContaining({
+          channel: "C123456",
+          text: expect.stringContaining("escalated"),
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("notifies admin users", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
+      vi.mocked((mockPrisma as unknown as { user: { findMany: ReturnType<typeof vi.fn> } }).user.findMany).mockResolvedValue([
+        { id: "admin_1", name: "Admin User", email: "admin@test.com", role: "ADMIN" },
+      ]);
+
+      await service.sendApprovalEscalated("agent_1", "apr_1", "review");
+
+      // First call: agent thread notification, second call: admin notification
+      expect(mockSlack.callTool).toHaveBeenCalledTimes(2);
+      const secondCall = vi.mocked(mockSlack.callTool).mock.calls[1];
+      expect(JSON.stringify(secondCall[1])).toContain("Admin Escalation");
+    });
+
+    it("posts as thread reply when slackThreadTs exists", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithThread as never,
+      );
+      vi.mocked(mockSlack.callTool).mockResolvedValue({});
+      vi.mocked((mockPrisma as unknown as { user: { findMany: ReturnType<typeof vi.fn> } }).user.findMany).mockResolvedValue([]);
+
+      await service.sendApprovalEscalated("agent_3", "apr_1", "review");
+
+      expect(mockSlack.callTool).toHaveBeenCalledWith(
+        "postThread",
+        expect.objectContaining({
+          channel: "C123456",
+          threadTs: "1234567890.123456",
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("skips when no slackChannelId", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithoutChannel as never,
+      );
+
+      await service.sendApprovalEscalated("agent_2", "apr_1", "review");
+
+      expect(mockSlack.callTool).not.toHaveBeenCalled();
+    });
+
+    it("catches errors and does not throw", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockRejectedValue(
+        new Error("DB error"),
+      );
+
+      await expect(
+        service.sendApprovalEscalated("agent_1", "apr_1", "review"),
+      ).resolves.toBeUndefined();
+    });
+
+    it("continues notifying other admins if one notification fails", async () => {
+      vi.mocked(mockPrisma.agentInstance.findUnique).mockResolvedValue(
+        agentWithPersona as never,
+      );
+      vi.mocked((mockPrisma as unknown as { user: { findMany: ReturnType<typeof vi.fn> } }).user.findMany).mockResolvedValue([
+        { id: "admin_1", name: "Admin 1", email: "admin1@test.com", role: "ADMIN" },
+        { id: "admin_2", name: "Admin 2", email: "admin2@test.com", role: "ADMIN" },
+      ]);
+
+      // First call (agent thread) succeeds, second (admin_1) fails, third (admin_2) succeeds
+      vi.mocked(mockSlack.callTool)
+        .mockResolvedValueOnce({})
+        .mockRejectedValueOnce(new Error("Failed"))
+        .mockResolvedValueOnce({});
+
+      await service.sendApprovalEscalated("agent_1", "apr_1", "review");
+
+      expect(mockSlack.callTool).toHaveBeenCalledTimes(3);
     });
   });
 

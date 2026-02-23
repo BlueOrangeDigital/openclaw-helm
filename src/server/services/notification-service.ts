@@ -69,18 +69,18 @@ export class NotificationService {
     text: string,
     credentials: Record<string, string>,
     blocks?: Record<string, unknown>[],
-  ): Promise<void> {
+  ): Promise<unknown> {
     if (!agent.persona.slackChannelId) return;
 
     if (agent.slackThreadTs) {
-      await this.slack.callTool("postThread", {
+      return this.slack.callTool("postThread", {
         channel: agent.persona.slackChannelId,
         threadTs: agent.slackThreadTs,
         text,
         blocks,
       }, credentials);
     } else {
-      await this.slack.callTool("postMessage", {
+      return this.slack.callTool("postMessage", {
         channel: agent.persona.slackChannelId,
         text,
         blocks,
@@ -270,6 +270,150 @@ export class NotificationService {
       );
     } catch (error) {
       console.error("Failed to send metric alert notification:", error);
+    }
+  }
+
+  async sendApprovalRequest(
+    agentId: string,
+    approvalId: string,
+    stageName: string,
+    description: string,
+  ): Promise<void> {
+    try {
+      const agent = await this.resolveAgent(agentId);
+      if (!agent?.persona.slackChannelId) return;
+
+      const credentials = await this.resolveSlackCredentials(agent);
+
+      const blocks: Record<string, unknown>[] = [
+        {
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `*Approval Required: ${stageName}*`,
+          },
+        },
+        { type: "divider" },
+        {
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `*Agent:* ${agent.persona.name}\n*Stage:* ${stageName}\n*Details:* ${description}\n\n_Reply or visit the dashboard to approve/reject._`,
+          },
+        },
+      ];
+
+      const result = await this.postToAgentChannel(
+        agent,
+        `Stage "${stageName}" needs your approval: ${description}. Reply or visit the dashboard to approve/reject.`,
+        credentials,
+        blocks,
+      );
+
+      // Store Slack message metadata on the approval record
+      const ts = (result as { ts?: string })?.ts;
+      if (ts) {
+        await this.prisma.approvalRequest.update({
+          where: { id: approvalId },
+          data: {
+            slackMessageTs: ts,
+            slackChannelId: agent.persona.slackChannelId,
+          },
+        });
+      }
+    } catch (error) {
+      console.error("Failed to send approval request notification:", error);
+    }
+  }
+
+  async sendApprovalReminder(
+    agentId: string,
+    approvalId: string,
+    stageName: string,
+    attemptNumber: number,
+  ): Promise<void> {
+    try {
+      const agent = await this.resolveAgent(agentId);
+      if (!agent?.persona.slackChannelId) return;
+
+      const credentials = await this.resolveSlackCredentials(agent);
+
+      const blocks: Record<string, unknown>[] = [
+        {
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `*Reminder: ${stageName} is still waiting for your approval (reminder #${attemptNumber}).*`,
+          },
+        },
+      ];
+
+      await this.postToAgentChannel(
+        agent,
+        `Reminder: Stage "${stageName}" is still waiting for your approval (reminder #${attemptNumber}).`,
+        credentials,
+        blocks,
+      );
+    } catch (error) {
+      console.error("Failed to send approval reminder notification:", error);
+    }
+  }
+
+  async sendApprovalEscalated(
+    agentId: string,
+    approvalId: string,
+    stageName: string,
+  ): Promise<void> {
+    try {
+      const agent = await this.resolveAgent(agentId);
+      if (!agent?.persona.slackChannelId) return;
+
+      const credentials = await this.resolveSlackCredentials(agent);
+
+      // Notify agent thread
+      const blocks: Record<string, unknown>[] = [
+        {
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `*Escalated: ${stageName}*\nThis approval has been escalated to an admin.`,
+          },
+        },
+      ];
+
+      await this.postToAgentChannel(
+        agent,
+        `Approval for stage "${stageName}" has been escalated to an admin.`,
+        credentials,
+        blocks,
+      );
+
+      // Notify admin users
+      const admins = await this.prisma.user.findMany({
+        where: { role: "ADMIN" as never },
+      });
+
+      for (const admin of admins) {
+        try {
+          await this.slack.callTool("postMessage", {
+            channel: agent.persona.slackChannelId,
+            text: `Admin attention needed: Approval for stage "${stageName}" (agent: ${agent.persona.name}) has been escalated after multiple unanswered requests.`,
+            blocks: [
+              {
+                type: "section",
+                text: {
+                  type: "mrkdwn",
+                  text: `*Admin Escalation: ${stageName}*\n*Agent:* ${agent.persona.name}\n*Admin:* ${admin.name ?? admin.email}\n\nThis approval was not addressed after multiple reminders.`,
+                },
+              },
+            ],
+          }, credentials);
+        } catch {
+          // Continue notifying other admins if one fails
+        }
+      }
+    } catch (error) {
+      console.error("Failed to send approval escalated notification:", error);
     }
   }
 

@@ -308,6 +308,42 @@ export class ChatService {
           callbacks.onToolCall("start_workflow_stage", toolUse.input as Record<string, unknown>);
 
           try {
+            // Auto-approve if the stage has an approval gate — the user
+            // triggering start_workflow_stage from chat is implicit approval.
+            if (agentId && stageDefinition?.approvalGate) {
+              const lifecycle = new AgentLifecycleService(this.prisma);
+              const approvalService = new ApprovalService(this.prisma, lifecycle);
+              const existingApprovals = await approvalService.findByAgent(agentId);
+              const alreadyResolved = existingApprovals.find(
+                (a) =>
+                  a.stageName === stageDefinition!.name &&
+                  (a.status === "APPROVED" || a.status === "REJECTED"),
+              );
+
+              if (!alreadyResolved) {
+                const pending = existingApprovals.find(
+                  (a) =>
+                    a.stageName === stageDefinition!.name &&
+                    a.status === "PENDING",
+                );
+
+                if (pending) {
+                  // Resolve existing pending approval
+                  await approvalService.resolve(pending.id, "APPROVED", userId, true);
+                } else {
+                  // Create and immediately resolve approval
+                  const approval = await approvalService.create({
+                    agentInstanceId: agentId,
+                    stageName: stageDefinition!.name,
+                    approvalType: "BINARY",
+                    payload: { approvedViaChat: true },
+                    approverUserId: userId,
+                  });
+                  await approvalService.resolve(approval.id, "APPROVED", userId, true);
+                }
+              }
+            }
+
             const stageResult = await this.agentExecutor.execute(agentId!);
 
             // Reload agent to get updated stage info

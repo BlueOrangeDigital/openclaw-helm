@@ -39,7 +39,21 @@ describe("AgentExecutor", () => {
     executeStage: vi.fn(),
   };
 
+  const mockNotificationService = {
+    sendApprovalRequest: vi.fn(),
+  };
+
+  const mockPollingEngine = {
+    scheduleEscalationCheck: vi.fn(),
+  };
+
+  const mockApprovalService = {
+    create: vi.fn(),
+    findByAgent: vi.fn(),
+  };
+
   let executor: AgentExecutor;
+  let executorWithApproval: AgentExecutor;
 
   const mockAgent = {
     id: "agent-1",
@@ -86,9 +100,28 @@ describe("AgentExecutor", () => {
       mockLifecycle as never,
       mockRuntime as never,
     );
+    executorWithApproval = new AgentExecutor(
+      mockPrisma as never,
+      mockWorkflowEngine as never,
+      mockCostTracking as never,
+      mockLifecycle as never,
+      mockRuntime as never,
+      mockNotificationService as never,
+      mockPollingEngine as never,
+      mockApprovalService as never,
+    );
     mockPrisma.agentInstance.update.mockResolvedValue({});
     mockPrisma.auditLog.create.mockResolvedValue({});
     mockPrisma.userProfile.findUnique.mockResolvedValue(null);
+    mockNotificationService.sendApprovalRequest.mockResolvedValue(undefined);
+    mockPollingEngine.scheduleEscalationCheck.mockResolvedValue(undefined);
+    mockApprovalService.findByAgent.mockResolvedValue([]);
+    mockApprovalService.create.mockResolvedValue({
+      id: "apr-1",
+      agentInstanceId: "agent-1",
+      stageName: "research",
+      status: "PENDING",
+    });
   });
 
   it("throws when agent is not RUNNING", async () => {
@@ -117,6 +150,72 @@ describe("AgentExecutor", () => {
     );
 
     expect(mockRuntime.executeStage).not.toHaveBeenCalled();
+  });
+
+  it("creates approval, sends notification, and schedules escalation on NEEDS_APPROVAL", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "NEEDS_APPROVAL",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockLifecycle.transition.mockResolvedValue({});
+
+    await expect(executorWithApproval.execute("agent-1")).rejects.toThrow(
+      "Stage requires approval before execution",
+    );
+
+    expect(mockApprovalService.create).toHaveBeenCalledWith({
+      agentInstanceId: "agent-1",
+      stageName: "research",
+      approvalType: "BINARY",
+      payload: { description: "Research accounts" },
+      approverUserId: "user-1",
+    });
+
+    expect(mockNotificationService.sendApprovalRequest).toHaveBeenCalledWith(
+      "agent-1",
+      "apr-1",
+      "research",
+      "Research accounts",
+    );
+
+    expect(mockPollingEngine.scheduleEscalationCheck).toHaveBeenCalledWith(
+      "apr-1",
+      15 * 60 * 1000,
+    );
+  });
+
+  it("does not create duplicate approval if one is already pending", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "NEEDS_APPROVAL",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+    mockApprovalService.findByAgent.mockResolvedValue([
+      { id: "apr-existing", stageName: "research", status: "PENDING" },
+    ]);
+
+    await expect(executorWithApproval.execute("agent-1")).rejects.toThrow(
+      "Stage requires approval before execution",
+    );
+
+    expect(mockApprovalService.create).not.toHaveBeenCalled();
+    expect(mockNotificationService.sendApprovalRequest).not.toHaveBeenCalled();
+    expect(mockPollingEngine.scheduleEscalationCheck).not.toHaveBeenCalled();
+  });
+
+  it("still throws without creating approval when services are not injected", async () => {
+    mockPrisma.agentInstance.findUniqueOrThrow.mockResolvedValue(mockAgent);
+    mockWorkflowEngine.evaluateStage.mockResolvedValue({
+      action: "NEEDS_APPROVAL",
+      stage: mockAgent.workflowTemplate.stageDefinitions[0],
+    });
+
+    await expect(executor.execute("agent-1")).rejects.toThrow(
+      "Stage requires approval before execution",
+    );
+
+    expect(mockApprovalService.create).not.toHaveBeenCalled();
   });
 
   it("calls ClaudeRuntime.executeStage with built prompt and stage tools", async () => {

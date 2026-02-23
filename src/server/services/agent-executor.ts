@@ -3,11 +3,16 @@ import type { WorkflowEngine } from "./workflow-engine";
 import type { CostTrackingService } from "./cost-tracking";
 import type { AgentLifecycleService } from "./agent-lifecycle";
 import type { ClaudeRuntime } from "@/server/agents/claude-runtime";
+import type { NotificationService } from "./notification-service";
+import type { PollingEngine } from "./polling-engine";
+import type { ApprovalService } from "./approval";
 import { buildStageSystemPrompt } from "@/server/agents/stage-prompt-builder";
 
 // Approximate cost per token for claude-opus-4 (input: $15/MTok, output: $75/MTok)
 const INPUT_COST_PER_TOKEN = 15 / 1_000_000;
 const OUTPUT_COST_PER_TOKEN = 75 / 1_000_000;
+
+const ESCALATION_DELAY_MS = 15 * 60 * 1000;
 
 export class AgentExecutor {
   constructor(
@@ -16,6 +21,9 @@ export class AgentExecutor {
     private readonly costTracking: CostTrackingService,
     private readonly lifecycle: AgentLifecycleService,
     private readonly runtime: ClaudeRuntime,
+    private readonly notificationService?: NotificationService,
+    private readonly pollingEngine?: PollingEngine,
+    private readonly approvalService?: ApprovalService,
   ) {}
 
   async execute(agentId: string): Promise<{ output: string; toolCalls: { name: string; input: Record<string, unknown> }[] }> {
@@ -41,8 +49,40 @@ export class AgentExecutor {
     // 3. Evaluate stage
     const evaluation = await this.workflowEngine.evaluateStage(agentId);
 
-    // 4. Skip if needs approval
+    // 4. Handle approval gate
     if (evaluation.action === "NEEDS_APPROVAL") {
+      if (this.approvalService && this.notificationService && this.pollingEngine) {
+        // Check if a pending approval already exists for this stage
+        const existingApprovals = await this.approvalService.findByAgent(agentId);
+        const hasPending = existingApprovals.some(
+          (a) =>
+            a.stageName === evaluation.stage.name &&
+            a.status === ("PENDING" as never),
+        );
+
+        if (!hasPending) {
+          const approval = await this.approvalService.create({
+            agentInstanceId: agentId,
+            stageName: evaluation.stage.name,
+            approvalType: "BINARY",
+            payload: { description: evaluation.stage.description },
+            approverUserId: agent.persona.ownerUserId,
+          });
+
+          await this.notificationService.sendApprovalRequest(
+            agentId,
+            approval.id,
+            evaluation.stage.name,
+            evaluation.stage.description,
+          );
+
+          await this.pollingEngine.scheduleEscalationCheck(
+            approval.id,
+            ESCALATION_DELAY_MS,
+          );
+        }
+      }
+
       throw new Error("Stage requires approval before execution");
     }
 

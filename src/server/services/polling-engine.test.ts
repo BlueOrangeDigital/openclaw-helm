@@ -5,6 +5,7 @@ const mockRemoveJobScheduler = vi.fn();
 const mockAdd = vi.fn();
 const mockQueueClose = vi.fn();
 const mockWorkerClose = vi.fn();
+const mockGetJobs = vi.fn();
 
 vi.mock("bullmq", () => {
   return {
@@ -14,6 +15,7 @@ vi.mock("bullmq", () => {
         removeJobScheduler: mockRemoveJobScheduler,
         add: mockAdd,
         close: mockQueueClose,
+        getJobs: mockGetJobs,
       };
     }),
     Worker: vi.fn(function () {
@@ -30,16 +32,28 @@ import { PollingEngine } from "./polling-engine";
 describe("PollingEngine", () => {
   const mockConnection = {} as never;
   const mockExecutor = { execute: vi.fn() } as never;
-  const mockApprovalService = { escalate: vi.fn() } as never;
+  const mockApprovalService = {
+    escalate: vi.fn(),
+    findById: vi.fn(),
+  };
+  const mockNotificationService = {
+    sendApprovalReminder: vi.fn(),
+    sendApprovalEscalated: vi.fn(),
+  };
 
   let engine: PollingEngine;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetJobs.mockResolvedValue([]);
+    mockNotificationService.sendApprovalReminder.mockResolvedValue(undefined);
+    mockNotificationService.sendApprovalEscalated.mockResolvedValue(undefined);
     engine = new PollingEngine(
       mockConnection,
       mockExecutor,
-      mockApprovalService,
+      mockApprovalService as never,
+      undefined,
+      mockNotificationService as never,
     );
   });
 
@@ -113,5 +127,153 @@ describe("PollingEngine", () => {
 
     await engine.stopProcessing();
     expect(mockWorkerClose).not.toHaveBeenCalled();
+  });
+
+  describe("cancelEscalation", () => {
+    it("removes matching escalation jobs from the queue", async () => {
+      const mockRemove = vi.fn();
+      mockGetJobs.mockResolvedValue([
+        { data: { approvalId: "apr-1", type: "escalation" }, remove: mockRemove },
+        { data: { approvalId: "apr-2", type: "escalation" }, remove: vi.fn() },
+        { data: { agentId: "agent-1", type: "wake-up" }, remove: vi.fn() },
+      ]);
+
+      await engine.cancelEscalation("apr-1");
+
+      expect(mockGetJobs).toHaveBeenCalledWith(["delayed", "waiting"]);
+      expect(mockRemove).toHaveBeenCalled();
+    });
+
+    it("does nothing when no matching jobs exist", async () => {
+      mockGetJobs.mockResolvedValue([
+        { data: { approvalId: "apr-2", type: "escalation" }, remove: vi.fn() },
+      ]);
+
+      await engine.cancelEscalation("apr-1");
+
+      // No jobs should have been removed
+    });
+  });
+
+  describe("processEscalation", () => {
+    // processEscalation is private, so we test it through the worker callback
+    // We need to capture the worker callback and invoke it directly
+    it("skips if approval is already resolved", async () => {
+      mockApprovalService.findById.mockResolvedValue({
+        id: "apr-1",
+        status: "APPROVED",
+        agentInstanceId: "agent-1",
+        stageName: "review",
+        escalationCount: 0,
+      });
+
+      // Get the worker callback by capturing it from the Worker constructor
+      engine.startProcessing();
+      const workerCallback = vi.mocked(Worker).mock.calls[0][1] as (job: never, token: never) => Promise<void>;
+
+      await workerCallback({ data: { approvalId: "apr-1", type: "escalation" } } as never, "" as never);
+
+      expect(mockApprovalService.escalate).not.toHaveBeenCalled();
+    });
+
+    it("sends reminder and reschedules when escalationCount < 3", async () => {
+      mockApprovalService.findById.mockResolvedValue({
+        id: "apr-1",
+        status: "PENDING",
+        agentInstanceId: "agent-1",
+        stageName: "review",
+        escalationCount: 0,
+      });
+      mockApprovalService.escalate.mockResolvedValue({
+        id: "apr-1",
+        status: "PENDING",
+        agentInstanceId: "agent-1",
+        stageName: "review",
+        escalationCount: 1,
+      });
+
+      engine.startProcessing();
+      const workerCallback = vi.mocked(Worker).mock.calls[0][1] as (job: never, token: never) => Promise<void>;
+
+      await workerCallback({ data: { approvalId: "apr-1", type: "escalation" } } as never, "" as never);
+
+      expect(mockApprovalService.escalate).toHaveBeenCalledWith("apr-1");
+      expect(mockNotificationService.sendApprovalReminder).toHaveBeenCalledWith(
+        "agent-1",
+        "apr-1",
+        "review",
+        1,
+      );
+      expect(mockAdd).toHaveBeenCalledWith(
+        "escalation-apr-1",
+        { approvalId: "apr-1", type: "escalation" },
+        { delay: 15 * 60 * 1000 },
+      );
+    });
+
+    it("sends escalated notification and stops rescheduling at count >= 3", async () => {
+      mockApprovalService.findById.mockResolvedValue({
+        id: "apr-1",
+        status: "PENDING",
+        agentInstanceId: "agent-1",
+        stageName: "review",
+        escalationCount: 2,
+      });
+      mockApprovalService.escalate.mockResolvedValue({
+        id: "apr-1",
+        status: "ESCALATED",
+        agentInstanceId: "agent-1",
+        stageName: "review",
+        escalationCount: 3,
+      });
+
+      engine.startProcessing();
+      const workerCallback = vi.mocked(Worker).mock.calls[0][1] as (job: never, token: never) => Promise<void>;
+
+      // Clear the add mock from scheduleEscalationCheck expectations
+      mockAdd.mockClear();
+
+      await workerCallback({ data: { approvalId: "apr-1", type: "escalation" } } as never, "" as never);
+
+      expect(mockApprovalService.escalate).toHaveBeenCalledWith("apr-1");
+      expect(mockNotificationService.sendApprovalEscalated).toHaveBeenCalledWith(
+        "agent-1",
+        "apr-1",
+        "review",
+      );
+      // Should NOT reschedule
+      expect(mockAdd).not.toHaveBeenCalled();
+    });
+
+    it("skips notification when notificationService is not provided", async () => {
+      const engineWithoutNotif = new PollingEngine(
+        mockConnection,
+        mockExecutor,
+        mockApprovalService as never,
+      );
+
+      mockApprovalService.findById.mockResolvedValue({
+        id: "apr-1",
+        status: "PENDING",
+        agentInstanceId: "agent-1",
+        stageName: "review",
+        escalationCount: 0,
+      });
+      mockApprovalService.escalate.mockResolvedValue({
+        id: "apr-1",
+        status: "PENDING",
+        agentInstanceId: "agent-1",
+        stageName: "review",
+        escalationCount: 1,
+      });
+
+      engineWithoutNotif.startProcessing();
+      const workerCallback = vi.mocked(Worker).mock.calls[0][1] as (job: never, token: never) => Promise<void>;
+
+      await workerCallback({ data: { approvalId: "apr-1", type: "escalation" } } as never, "" as never);
+
+      expect(mockApprovalService.escalate).toHaveBeenCalled();
+      expect(mockNotificationService.sendApprovalReminder).not.toHaveBeenCalled();
+    });
   });
 });
