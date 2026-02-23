@@ -37,7 +37,8 @@ export function Sidebar() {
       style={{ background: "#0F1D2F" }}
     >
       {/* Logo */}
-      <div
+      <Link
+        href="/"
         className="flex h-16 items-center gap-3 border-b px-6"
         style={{ borderColor: "rgba(255,255,255,0.06)" }}
       >
@@ -58,7 +59,7 @@ export function Sidebar() {
             Agent Platform
           </p>
         </div>
-      </div>
+      </Link>
 
       {/* Nav */}
       <nav className="flex-1 space-y-0.5 px-3 py-4">
