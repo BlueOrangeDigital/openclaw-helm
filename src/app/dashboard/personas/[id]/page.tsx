@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/server/db/client";
 import { PersonaForm } from "@/components/persona-form";
+import { DriveSyncConfig } from "@/components/drive-sync-config";
 import { SlackConnection } from "@/components/slack-connection";
 
 export default async function PersonaDetailPage({
@@ -17,6 +18,7 @@ export default async function PersonaDetailPage({
     where: { id },
     include: {
       agentInstances: { include: { workflowTemplate: true } },
+      driveSyncConfigs: { orderBy: { createdAt: "desc" } },
       slackApp: {
         select: {
           id: true,
@@ -72,6 +74,24 @@ export default async function PersonaDetailPage({
             personalityConfig:
               persona.personalityConfig as Record<string, unknown>,
           }}
+        />
+      </div>
+
+      <div
+        className="mb-8 rounded-lg bg-white p-5"
+        style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      >
+        <DriveSyncConfig
+          personaId={persona.id}
+          initialConfigs={persona.driveSyncConfigs.map((c) => ({
+            id: c.id,
+            driveFolderId: c.driveFolderId,
+            driveFolderName: c.driveFolderName,
+            syncIntervalMin: c.syncIntervalMin,
+            enabled: c.enabled,
+            lastSyncedAt: c.lastSyncedAt?.toISOString() ?? null,
+            lastError: c.lastError,
+          }))}
         />
       </div>
 

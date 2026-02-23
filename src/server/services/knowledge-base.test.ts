@@ -21,6 +21,8 @@ const mockDocument: KnowledgeDocument = {
   embeddingS3Key: null,
   status: "PENDING_REVIEW",
   approvedById: null,
+  driveFileId: null,
+  lastSyncedAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };

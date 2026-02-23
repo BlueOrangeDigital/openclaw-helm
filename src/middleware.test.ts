@@ -132,6 +132,90 @@ describe("middleware", () => {
       const req = createMockRequest("/onboarding", false);
       mw(req);
       expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/api/tools routes", () => {
+    it("returns 401 for unauthenticated /api/tools", () => {
+      const req = createMockRequest("/api/tools", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated access to /api/tools", () => {
+      const req = createMockRequest("/api/tools", true);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/api/drive-sync routes", () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    it("returns 401 for unauthenticated requests to /api/drive-sync", () => {
+      const req = createMockRequest("/api/drive-sync", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated requests to /api/drive-sync", () => {
+      const req = createMockRequest("/api/drive-sync", true);
+      mw(req);
+      expect(NextResponse.json).not.toHaveBeenCalled();
+      expect(NextResponse.next).toHaveBeenCalled();
+    });
+
+    it("returns 401 for unauthenticated /api/drive-sync/cron", () => {
+      const req = createMockRequest("/api/drive-sync/cron", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("returns 401 for unauthenticated /api/drive-sync/abc/trigger", () => {
+      const req = createMockRequest("/api/drive-sync/abc/trigger", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+  });
+
+  describe("/api/costs routes", () => {
+    it("returns 401 for unauthenticated /api/costs", () => {
+      const req = createMockRequest("/api/costs", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("returns 401 for unauthenticated /api/costs/summary", () => {
+      const req = createMockRequest("/api/costs/summary", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated access to /api/costs", () => {
+      const req = createMockRequest("/api/costs", true);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
     });
   });
 });
