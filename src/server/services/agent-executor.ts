@@ -111,6 +111,8 @@ export class AgentExecutor {
         personaName: agent.persona.name,
         personalityConfig:
           agent.persona.personalityConfig as Record<string, unknown>,
+        workflowName: agent.workflowTemplate.name,
+        workflowDescription: agent.workflowTemplate.description ?? undefined,
         stageName: stage.name,
         stageDescription: stage.description,
         promptTemplate: stage.promptTemplate,

@@ -86,6 +86,43 @@ describe("buildStageSystemPrompt", () => {
   });
 });
 
+describe("workflow context injection", () => {
+  it("includes campaign name and description when workflowName is provided", () => {
+    const result = buildStageSystemPrompt({
+      ...baseConfig,
+      workflowName: "NYC PE Channel Partner Campaign",
+      workflowDescription: "Target private equity firms in NYC with operating partners for channel partnership outreach",
+    });
+    expect(result).toContain("Campaign: NYC PE Channel Partner Campaign");
+    expect(result).toContain("Target private equity firms in NYC");
+    expect(result).toContain("MUST target the audience and objectives");
+  });
+
+  it("includes campaign name without description when workflowDescription is omitted", () => {
+    const result = buildStageSystemPrompt({
+      ...baseConfig,
+      workflowName: "ABM Campaign",
+    });
+    expect(result).toContain("Campaign: ABM Campaign");
+    expect(result).toContain("MUST target the audience and objectives");
+  });
+
+  it("omits campaign section when workflowName is not provided", () => {
+    const result = buildStageSystemPrompt(baseConfig);
+    expect(result).not.toContain("Campaign:");
+  });
+
+  it("places campaign context before the current stage section", () => {
+    const result = buildStageSystemPrompt({
+      ...baseConfig,
+      workflowName: "NYC PE Channel Partner Campaign",
+    });
+    const campaignIdx = result.indexOf("Campaign: NYC PE Channel Partner Campaign");
+    const stageIdx = result.indexOf("Current Stage: Research");
+    expect(campaignIdx).toBeLessThan(stageIdx);
+  });
+});
+
 describe("user identity injection", () => {
   it("includes user identity directive when userProfile is provided", () => {
     const result = buildStageSystemPrompt({

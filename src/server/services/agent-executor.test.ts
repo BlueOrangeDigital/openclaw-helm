@@ -72,6 +72,7 @@ describe("AgentExecutor", () => {
     workflowTemplate: {
       id: "wf-1",
       name: "ABM Campaign",
+      description: "Target enterprise accounts for ABM outreach",
       stageDefinitions: [
         {
           name: "research",
@@ -231,6 +232,8 @@ describe("AgentExecutor", () => {
     expect(buildStageSystemPrompt).toHaveBeenCalledWith(
       expect.objectContaining({
         personaName: "Mikey",
+        workflowName: "ABM Campaign",
+        workflowDescription: "Target enterprise accounts for ABM outreach",
         stageName: "research",
         tools: ["apollo.searchPeople"],
       }),

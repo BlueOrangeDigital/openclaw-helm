@@ -6,6 +6,8 @@ export interface KnowledgeDocSnippet {
 export interface StagePromptConfig {
   personaName: string;
   personalityConfig: Record<string, unknown>;
+  workflowName?: string;
+  workflowDescription?: string;
   stageName: string;
   stageDescription: string;
   promptTemplate?: string;
@@ -27,6 +29,8 @@ export function buildStageSystemPrompt(config: StagePromptConfig): string {
   const {
     personaName,
     personalityConfig,
+    workflowName,
+    workflowDescription,
     stageName,
     stageDescription,
     promptTemplate,
@@ -67,6 +71,12 @@ export function buildStageSystemPrompt(config: StagePromptConfig): string {
     }
 
     sections.push(`<user-identity>\n${parts.join("")}\n</user-identity>`);
+  }
+
+  // Workflow / campaign context
+  if (workflowName) {
+    const descPart = workflowDescription ? `\n\n${workflowDescription}` : "";
+    sections.push(`## Campaign: ${workflowName}${descPart}\n\nAll research, outreach, and tool queries for this stage MUST target the audience and objectives described in this campaign. Use the campaign name and description to guide your search queries, filters, and criteria.`);
   }
 
   // Current stage
