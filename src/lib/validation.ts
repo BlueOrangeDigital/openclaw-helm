@@ -200,6 +200,7 @@ export const UpdateAgentThresholdsSchema = z.object({
   costBudget: z.number().positive().optional(),
   costWarningThreshold: z.number().min(1).max(100).optional(),
   costPauseThreshold: z.number().min(1).max(200).optional(),
+  pollingIntervalMin: z.number().int().min(5).max(1440).optional(),
 });
 export type UpdateAgentThresholdsInput = z.infer<typeof UpdateAgentThresholdsSchema>;
 

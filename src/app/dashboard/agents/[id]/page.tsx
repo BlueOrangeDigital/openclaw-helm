@@ -5,6 +5,8 @@ import { prisma } from "@/server/db/client";
 import { AgentControls } from "@/components/agent-controls";
 import { ActivityFeed } from "@/components/activity-feed";
 import { ThresholdConfig } from "@/components/threshold-config";
+import { PollingIntervalConfig } from "@/components/polling-interval-config";
+import type { StageDefinition } from "@/types/workflow";
 
 const stateStyles: Record<string, { bg: string; color: string }> = {
   CREATED: { bg: "rgba(15,29,47,0.06)", color: "#94A3B8" },
@@ -16,30 +18,44 @@ const stateStyles: Record<string, { bg: string; color: string }> = {
   ARCHIVED: { bg: "rgba(15,29,47,0.06)", color: "#94A3B8" },
 };
 
+const LOG_PAGE_SIZE = 10;
+
 export default async function AgentDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await requireAuth();
   const { id } = await params;
+  const sp = await searchParams;
+  const logPage = Math.max(1, Number(sp.logPage) || 1);
+  const logSkip = (logPage - 1) * LOG_PAGE_SIZE;
 
-  const agent = await prisma.agentInstance.findUnique({
-    where: { id },
-    include: {
-      persona: true,
-      workflowTemplate: true,
-      approvalRequests: {
-        where: { status: "PENDING" },
-        orderBy: { createdAt: "desc" },
-        take: 5,
+  const [agentResult, totalLogs] = await Promise.all([
+    prisma.agentInstance.findUnique({
+      where: { id },
+      include: {
+        persona: true,
+        workflowTemplate: true,
+        approvalRequests: {
+          where: { status: "PENDING" },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        },
+        auditLogs: {
+          orderBy: { timestamp: "desc" },
+          take: LOG_PAGE_SIZE,
+          skip: logSkip,
+        },
       },
-      auditLogs: {
-        orderBy: { timestamp: "desc" },
-        take: 20,
-      },
-    },
-  });
+    }),
+    prisma.auditLog.count({ where: { agentInstanceId: id } }),
+  ]);
+
+  const agent = agentResult;
+  const totalLogPages = Math.max(1, Math.ceil(totalLogs / LOG_PAGE_SIZE));
 
   if (!agent) notFound();
 
@@ -54,6 +70,9 @@ export default async function AgentDetailPage({
   const budget = Number(agent.costBudget);
   const costPct = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
   const style = stateStyles[agent.state] ?? stateStyles.CREATED;
+
+  const stages = agent.workflowTemplate.stageDefinitions as unknown as StageDefinition[];
+  const currentStage = stages.find((s) => s.name === agent.currentStage);
 
   return (
     <div>
@@ -98,6 +117,11 @@ export default async function AgentDetailPage({
           <p className="mt-1 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
             {agent.currentStage ?? "N/A"}
           </p>
+          {currentStage?.description && (
+            <p className="mt-2 text-xs leading-relaxed" style={{ color: "#5A6B7F" }}>
+              {currentStage.description}
+            </p>
+          )}
         </div>
 
         <div
@@ -145,6 +169,10 @@ export default async function AgentDetailPage({
           <p className="mt-1 text-lg font-semibold" style={{ color: "#0F1D2F" }}>
             {agent.pollingIntervalMin} min
           </p>
+          <PollingIntervalConfig
+            agentId={agent.id}
+            intervalMin={agent.pollingIntervalMin}
+          />
         </div>
       </div>
 
@@ -191,6 +219,33 @@ export default async function AgentDetailPage({
           Activity Log
         </h2>
         <ActivityFeed entries={agent.auditLogs} />
+        {totalLogPages > 1 && (
+          <div className="mt-4 flex items-center justify-between border-t pt-4" style={{ borderColor: "rgba(15,29,47,0.06)" }}>
+            <span className="text-xs" style={{ color: "#94A3B8" }}>
+              Page {logPage} of {totalLogPages} ({totalLogs} entries)
+            </span>
+            <div className="flex gap-2">
+              {logPage > 1 && (
+                <Link
+                  href={`/dashboard/agents/${agent.id}?logPage=${logPage - 1}`}
+                  className="rounded border px-3 py-1 text-xs font-medium"
+                  style={{ borderColor: "rgba(15,29,47,0.12)", color: "#0F1D2F" }}
+                >
+                  &larr; Prev
+                </Link>
+              )}
+              {logPage < totalLogPages && (
+                <Link
+                  href={`/dashboard/agents/${agent.id}?logPage=${logPage + 1}`}
+                  className="rounded border px-3 py-1 text-xs font-medium"
+                  style={{ borderColor: "rgba(15,29,47,0.12)", color: "#0F1D2F" }}
+                >
+                  Next &rarr;
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -63,8 +63,8 @@ export async function PATCH(
     const { id } = await params;
     const body = await request.json();
 
-    // Check if this is a threshold update (contains cost threshold fields)
-    const thresholdFields = ["costBudget", "costWarningThreshold", "costPauseThreshold"];
+    // Check if this is a config update (thresholds or polling interval)
+    const thresholdFields = ["costBudget", "costWarningThreshold", "costPauseThreshold", "pollingIntervalMin"];
     const isThresholdUpdate = thresholdFields.some((f) => f in body);
 
     if (isThresholdUpdate) {
@@ -105,6 +105,9 @@ export async function PATCH(
       }
       if (parsed.data.costPauseThreshold !== undefined) {
         updateData.costPauseThreshold = parsed.data.costPauseThreshold;
+      }
+      if (parsed.data.pollingIntervalMin !== undefined) {
+        updateData.pollingIntervalMin = parsed.data.pollingIntervalMin;
       }
 
       const updated = await prisma.agentInstance.update({

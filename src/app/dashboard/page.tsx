@@ -3,12 +3,13 @@ import { prisma } from "@/server/db/client";
 import { CampaignSummaryService } from "@/server/services/campaign-summary";
 import { CampaignOverview } from "@/components/campaign-overview";
 import { ActivityFeed } from "@/components/activity-feed";
+import Link from "next/link";
 
 export default async function DashboardOverview() {
   const session = await requireAuth();
   const campaignService = new CampaignSummaryService(prisma);
 
-  const [campaigns, running, blocked, paused, pendingApprovals, recentLogs] =
+  const [campaigns, running, blocked, paused, pendingApprovals, recentLogs, costByAgent] =
     await Promise.all([
       campaignService.getActiveCampaigns(session.user.id),
       prisma.agentInstance.count({ where: { state: "RUNNING" } }),
@@ -17,9 +18,29 @@ export default async function DashboardOverview() {
       prisma.approvalRequest.count({ where: { status: "PENDING" } }),
       prisma.auditLog.findMany({
         orderBy: { timestamp: "desc" },
-        take: 10,
+        take: 5,
+      }),
+      prisma.costEvent.groupBy({
+        by: ["agentInstanceId"],
+        _sum: { cost: true },
+        _count: true,
+        where: { agentInstanceId: { not: null } },
+        orderBy: { _sum: { cost: "desc" } },
+        take: 5,
       }),
     ]);
+
+  // Resolve agent names for the cost table
+  const agentIds = costByAgent
+    .map((r) => r.agentInstanceId)
+    .filter((id): id is string => id !== null);
+  const agents = agentIds.length > 0
+    ? await prisma.agentInstance.findMany({
+        where: { id: { in: agentIds } },
+        include: { workflowTemplate: { select: { name: true } }, persona: { select: { name: true } } },
+      })
+    : [];
+  const agentMap = new Map(agents.map((a) => [a.id, a]));
 
   const stats = [
     { label: "Running Agents", value: running, color: "#16A34A" },
@@ -62,15 +83,79 @@ export default async function DashboardOverview() {
       </div>
 
       <div
+        className="mb-8 rounded-lg bg-white p-5"
+        style={{ border: "1px solid rgba(15,29,47,0.08)" }}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2
+            className="text-lg font-semibold"
+            style={{ color: "#0F1D2F" }}
+          >
+            Cost by Agent
+          </h2>
+          <Link
+            href="/dashboard/costs"
+            className="text-sm font-medium hover:underline"
+            style={{ color: "#FF6B2C" }}
+          >
+            View All Costs &rarr;
+          </Link>
+        </div>
+        {costByAgent.length === 0 ? (
+          <p className="text-sm" style={{ color: "#94A3B8" }}>No cost data yet.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b" style={{ borderColor: "rgba(15,29,47,0.06)" }}>
+                <th className="pb-2 text-left font-medium" style={{ color: "#94A3B8" }}>Agent</th>
+                <th className="pb-2 text-right font-medium" style={{ color: "#94A3B8" }}>Calls</th>
+                <th className="pb-2 text-right font-medium" style={{ color: "#94A3B8" }}>Total Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              {costByAgent.map((row) => {
+                const agent = row.agentInstanceId ? agentMap.get(row.agentInstanceId) : null;
+                const label = agent
+                  ? `${agent.persona.name} / ${agent.workflowTemplate.name}`
+                  : row.agentInstanceId ?? "Unknown";
+                return (
+                  <tr
+                    key={row.agentInstanceId}
+                    className="border-b last:border-0"
+                    style={{ borderColor: "rgba(15,29,47,0.06)" }}
+                  >
+                    <td className="py-2" style={{ color: "#0F1D2F" }}>{label}</td>
+                    <td className="py-2 text-right" style={{ color: "#5A6B7F" }}>{row._count}</td>
+                    <td className="py-2 text-right font-medium" style={{ color: "#0F1D2F" }}>
+                      ${Number(row._sum.cost ?? 0).toFixed(4)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div
         className="rounded-lg bg-white p-5"
         style={{ border: "1px solid rgba(15,29,47,0.08)" }}
       >
-        <h2
-          className="mb-4 text-lg font-semibold"
-          style={{ color: "#0F1D2F" }}
-        >
-          Recent Activity
-        </h2>
+        <div className="mb-4 flex items-center justify-between">
+          <h2
+            className="text-lg font-semibold"
+            style={{ color: "#0F1D2F" }}
+          >
+            Recent Activity
+          </h2>
+          <Link
+            href="/dashboard/audit"
+            className="text-sm font-medium hover:underline"
+            style={{ color: "#FF6B2C" }}
+          >
+            View All Activity Logs &rarr;
+          </Link>
+        </div>
         <ActivityFeed entries={recentLogs} />
       </div>
     </div>
