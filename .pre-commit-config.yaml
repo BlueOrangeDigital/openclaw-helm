@@ -1,0 +1,9 @@
+repos:
+-   repo: local
+    hooks:
+    -   id: repomix-update
+        name: Update Repomix Codebase Scan
+        entry: bash -c "npx repomix --output repomix-output.xml && git add repomix-output.xml"
+        language: system
+        pass_filenames: false
+        always_run: true
