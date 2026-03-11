@@ -15685,18 +15685,6 @@ coverage/
 .beads/plans/
 </file>
 
-<file path=".pre-commit-config.yaml">
-repos:
--   repo: local
-    hooks:
-    -   id: repomix-update
-        name: Update Repomix Codebase Scan
-        entry: bash -c "npx repomix --output repomix-output.xml && git add repomix-output.xml"
-        language: system
-        pass_filenames: false
-        always_run: true
-</file>
-
 <file path=".prettierrc">
 {
   "semi": true,
@@ -33246,6 +33234,18 @@ export interface InPersonAsset {
 }
 </file>
 
+<file path=".pre-commit-config.yaml">
+repos:
+-   repo: local
+    hooks:
+    -   id: repomix-update
+        name: Update Repomix Codebase Scan
+        entry: bash -c "npx repomix --output repomix-output.xml && git add repomix-output.xml"
+        language: system
+        pass_filenames: false
+        always_run: true
+</file>
+
 <file path="eslint.config.mjs">
 import coreWebVitals from "eslint-config-next/core-web-vitals";
 import typescript from "eslint-config-next/typescript";
@@ -33262,91 +33262,6 @@ const eslintConfig = [
   },
 ];
 export default eslintConfig;
-</file>
-
-<file path="package.json">
-{
-  "name": "tier1-mvp",
-  "version": "1.0.0",
-  "description": "Helm AI Agent Orchestration Platform",
-  "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio",
-    "db:generate": "prisma generate",
-    "db:seed": "prisma db seed"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "packageManager": "pnpm@10.20.0",
-  "prisma": {
-    "seed": "npx tsx prisma/seed.ts"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@prisma/client",
-      "@prisma/engines",
-      "esbuild",
-      "prisma",
-      "sharp",
-      "unrs-resolver"
-    ]
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^0.78.0",
-    "@auth/prisma-adapter": "^2.11.1",
-    "@prisma/client": "^6.19.2",
-    "@slack/bolt": "^4.6.0",
-    "@slack/web-api": "^7.14.1",
-    "@tailwindcss/postcss": "^4.2.0",
-    "@tailwindcss/typography": "^0.5.19",
-    "bullmq": "^5.70.0",
-    "ioredis": "^5.9.3",
-    "lucide-react": "^0.575.0",
-    "next": "^16.1.6",
-    "next-auth": "5.0.0-beta.30",
-    "postcss": "^8.5.6",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "react-markdown": "^10.1.0",
-    "recharts": "^3.7.0",
-    "remark-gfm": "^4.0.1",
-    "repomix": "^1.12.0",
-    "tailwindcss": "^4.2.0",
-    "zod": "^4.3.6"
-  },
-  "devDependencies": {
-    "@testing-library/jest-dom": "^6.9.1",
-    "@testing-library/react": "^16.3.2",
-    "@types/node": "^25.3.0",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^5.1.4",
-    "@vitest/coverage-v8": "^4.0.18",
-    "aws-cdk-lib": "^2.239.0",
-    "constructs": "^10.5.1",
-    "eslint": "^9.39.3",
-    "eslint-config-next": "^16.1.6",
-    "jsdom": "^28.1.0",
-    "prettier": "^3.8.1",
-    "prisma": "^6.19.2",
-    "tsx": "^4.21.0",
-    "typescript": "^5.9.3",
-    "vitest": "^4.0.18"
-  }
-}
 </file>
 
 <file path="vitest.config.ts">
@@ -46157,6 +46072,315 @@ describe("Agent Lifecycle Integration", () => {
 });
 </file>
 
+<file path="src/middleware.test.ts">
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { NextResponse } from "next/server";
+
+// Mock next-auth
+vi.mock("@/lib/auth", () => ({
+  auth: (handler: (req: unknown) => unknown) => handler,
+}));
+
+// Mock next/server
+vi.mock("next/server", async () => {
+  const actual = await vi.importActual("next/server");
+  return {
+    ...actual,
+    NextResponse: {
+      next: vi.fn(() => ({ type: "next" })),
+      redirect: vi.fn((url: URL) => ({ type: "redirect", url })),
+      json: vi.fn((body: unknown, init?: { status: number }) => ({
+        type: "json",
+        body,
+        status: init?.status,
+      })),
+    },
+  };
+});
+
+// Import after mocks are set up
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- mock strips NextAuth wrapper to a plain function
+import middleware from "./middleware";
+const mw = middleware as unknown as (req: ReturnType<typeof createMockRequest>) => unknown;
+
+function createMockRequest(pathname: string, authenticated: boolean) {
+  return {
+    nextUrl: { pathname },
+    url: `http://localhost:3000${pathname}`,
+    auth: authenticated ? { user: { id: "user_1" } } : null,
+  };
+}
+
+describe("middleware", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("public routes (no auth required)", () => {
+    it("allows unauthenticated access to /api/auth/signin", () => {
+      const req = createMockRequest("/api/auth/signin", false);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+    });
+
+    it("allows unauthenticated access to /api/webhooks/slack", () => {
+      const req = createMockRequest("/api/webhooks/slack", false);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+    });
+
+    it("allows unauthenticated access to /api/webhooks/slack/events", () => {
+      const req = createMockRequest("/api/webhooks/slack/events", false);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+    });
+  });
+
+  describe("/dashboard routes", () => {
+    it("redirects unauthenticated requests to sign in", () => {
+      const req = createMockRequest("/dashboard", false);
+      mw(req);
+      expect(NextResponse.redirect).toHaveBeenCalled();
+    });
+
+    it("allows authenticated access to /dashboard", () => {
+      const req = createMockRequest("/dashboard", true);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+    });
+  });
+
+  describe("deny-by-default for /api/* routes", () => {
+    const protectedPaths = [
+      "/api/integrations",
+      "/api/integrations/slack/credentials",
+      "/api/integrations/slack/health",
+      "/api/skills",
+      "/api/skills/abc123",
+      "/api/workflows",
+      "/api/tools",
+      "/api/costs",
+      "/api/costs/summary",
+      "/api/profile",
+      "/api/agents",
+      "/api/agents/abc123/chat",
+      "/api/personas",
+      "/api/personas/abc123",
+      "/api/approvals",
+      "/api/approvals/abc123",
+      "/api/audit",
+      "/api/events",
+      "/api/workspace/slack-config",
+    ];
+
+    it.each(protectedPaths)(
+      "returns 401 for unauthenticated request to %s",
+      (path) => {
+        const req = createMockRequest(path, false);
+        mw(req);
+        expect(NextResponse.json).toHaveBeenCalledWith(
+          { error: "Unauthorized" },
+          { status: 401 },
+        );
+      },
+    );
+
+    it.each(protectedPaths)(
+      "allows authenticated access to %s",
+      (path) => {
+        const req = createMockRequest(path, true);
+        mw(req);
+        expect(NextResponse.next).toHaveBeenCalled();
+        expect(NextResponse.json).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe("non-API routes", () => {
+    it("allows unauthenticated access to public pages", () => {
+      const req = createMockRequest("/", false);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+    });
+
+    it("allows access to /onboarding", () => {
+      const req = createMockRequest("/onboarding", false);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/api/tools routes", () => {
+    it("returns 401 for unauthenticated /api/tools", () => {
+      const req = createMockRequest("/api/tools", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated access to /api/tools", () => {
+      const req = createMockRequest("/api/tools", true);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/api/drive-sync routes", () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    it("returns 401 for unauthenticated requests to /api/drive-sync", () => {
+      const req = createMockRequest("/api/drive-sync", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated requests to /api/drive-sync", () => {
+      const req = createMockRequest("/api/drive-sync", true);
+      mw(req);
+      expect(NextResponse.json).not.toHaveBeenCalled();
+      expect(NextResponse.next).toHaveBeenCalled();
+    });
+
+    it("returns 401 for unauthenticated /api/drive-sync/cron", () => {
+      const req = createMockRequest("/api/drive-sync/cron", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("returns 401 for unauthenticated /api/drive-sync/abc/trigger", () => {
+      const req = createMockRequest("/api/drive-sync/abc/trigger", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+  });
+
+  describe("/api/costs routes", () => {
+    it("returns 401 for unauthenticated /api/costs", () => {
+      const req = createMockRequest("/api/costs", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("returns 401 for unauthenticated /api/costs/summary", () => {
+      const req = createMockRequest("/api/costs/summary", false);
+      mw(req);
+      expect(NextResponse.json).toHaveBeenCalledWith(
+        { error: "Unauthorized" },
+        { status: 401 },
+      );
+    });
+
+    it("allows authenticated access to /api/costs", () => {
+      const req = createMockRequest("/api/costs", true);
+      mw(req);
+      expect(NextResponse.next).toHaveBeenCalled();
+      expect(NextResponse.json).not.toHaveBeenCalled();
+    });
+  });
+});
+</file>
+
+<file path="package.json">
+{
+  "name": "tier1-mvp",
+  "version": "1.0.0",
+  "description": "Helm AI Agent Orchestration Platform",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:studio": "prisma studio",
+    "db:generate": "prisma generate",
+    "db:seed": "prisma db seed"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.20.0",
+  "prisma": {
+    "seed": "npx tsx prisma/seed.ts"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "esbuild",
+      "prisma",
+      "sharp",
+      "unrs-resolver"
+    ]
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.78.0",
+    "@auth/prisma-adapter": "^2.11.1",
+    "@prisma/client": "^6.19.2",
+    "@slack/bolt": "^4.6.0",
+    "@slack/web-api": "^7.14.1",
+    "@tailwindcss/postcss": "^4.2.0",
+    "@tailwindcss/typography": "^0.5.19",
+    "bullmq": "^5.70.0",
+    "ioredis": "^5.9.3",
+    "lucide-react": "^0.575.0",
+    "next": "^16.1.6",
+    "next-auth": "5.0.0-beta.30",
+    "postcss": "^8.5.6",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-markdown": "^10.1.0",
+    "recharts": "^3.7.0",
+    "remark-gfm": "^4.0.1",
+    "repomix": "^1.12.0",
+    "tailwindcss": "^4.2.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^25.3.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.4",
+    "@vitest/coverage-v8": "^4.0.18",
+    "aws-cdk-lib": "^2.239.0",
+    "constructs": "^10.5.1",
+    "eslint": "^9.39.3",
+    "eslint-config-next": "^16.1.6",
+    "jsdom": "^28.1.0",
+    "prettier": "^3.8.1",
+    "prisma": "^6.19.2",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  }
+}
+</file>
+
 <file path="docs/plans/2026-02-22-user-persona-campaign-management-design.md">
 # User Persona & Campaign Management Design
 
@@ -48583,228 +48807,54 @@ export const costTrackingService = new CostTrackingService(
 );
 </file>
 
-<file path="src/middleware.test.ts">
-import { describe, it, expect, vi, beforeEach } from "vitest";
+<file path="src/middleware.ts">
+import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 
-// Mock next-auth
-vi.mock("@/lib/auth", () => ({
-  auth: (handler: (req: unknown) => unknown) => handler,
-}));
+export default auth((req) => {
+  const { pathname } = req.nextUrl;
 
-// Mock next/server
-vi.mock("next/server", async () => {
-  const actual = await vi.importActual("next/server");
-  return {
-    ...actual,
-    NextResponse: {
-      next: vi.fn(() => ({ type: "next" })),
-      redirect: vi.fn((url: URL) => ({ type: "redirect", url })),
-      json: vi.fn((body: unknown, init?: { status: number }) => ({
-        type: "json",
-        body,
-        status: init?.status,
-      })),
-    },
-  };
+  // Allow auth endpoints
+  if (pathname.startsWith("/api/auth")) {
+    return NextResponse.next();
+  }
+
+  // Allow webhook endpoints (Slack, etc.) — these verify signatures independently
+  if (pathname.startsWith("/api/webhooks")) {
+    return NextResponse.next();
+  }
+
+  // Protect /dashboard/* routes — redirect to sign in
+  if (pathname.startsWith("/dashboard")) {
+    if (!req.auth) {
+      const signInUrl = new URL("/api/auth/signin", req.url);
+      signInUrl.searchParams.set("callbackUrl", pathname);
+      return NextResponse.redirect(signInUrl);
+    }
+    return NextResponse.next();
+  }
+
+  // Protect ALL /api/* routes — deny by default
+  if (pathname.startsWith("/api/")) {
+    if (!req.auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
+  // Protect /api/drive-sync/* routes — require authentication
+  if (pathname.startsWith("/api/drive-sync")) {
+    if (!req.auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
+  return NextResponse.next();
 });
 
-// Import after mocks are set up
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- mock strips NextAuth wrapper to a plain function
-import middleware from "./middleware";
-const mw = middleware as unknown as (req: ReturnType<typeof createMockRequest>) => unknown;
-
-function createMockRequest(pathname: string, authenticated: boolean) {
-  return {
-    nextUrl: { pathname },
-    url: `http://localhost:3000${pathname}`,
-    auth: authenticated ? { user: { id: "user_1" } } : null,
-  };
-}
-
-describe("middleware", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  describe("public routes (no auth required)", () => {
-    it("allows unauthenticated access to /api/auth/signin", () => {
-      const req = createMockRequest("/api/auth/signin", false);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-    });
-
-    it("allows unauthenticated access to /api/webhooks/slack", () => {
-      const req = createMockRequest("/api/webhooks/slack", false);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-    });
-
-    it("allows unauthenticated access to /api/webhooks/slack/events", () => {
-      const req = createMockRequest("/api/webhooks/slack/events", false);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-    });
-  });
-
-  describe("/dashboard routes", () => {
-    it("redirects unauthenticated requests to sign in", () => {
-      const req = createMockRequest("/dashboard", false);
-      mw(req);
-      expect(NextResponse.redirect).toHaveBeenCalled();
-    });
-
-    it("allows authenticated access to /dashboard", () => {
-      const req = createMockRequest("/dashboard", true);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-    });
-  });
-
-  describe("deny-by-default for /api/* routes", () => {
-    const protectedPaths = [
-      "/api/integrations",
-      "/api/integrations/slack/credentials",
-      "/api/integrations/slack/health",
-      "/api/skills",
-      "/api/skills/abc123",
-      "/api/workflows",
-      "/api/tools",
-      "/api/costs",
-      "/api/costs/summary",
-      "/api/profile",
-      "/api/agents",
-      "/api/agents/abc123/chat",
-      "/api/personas",
-      "/api/personas/abc123",
-      "/api/approvals",
-      "/api/approvals/abc123",
-      "/api/audit",
-      "/api/events",
-      "/api/workspace/slack-config",
-    ];
-
-    it.each(protectedPaths)(
-      "returns 401 for unauthenticated request to %s",
-      (path) => {
-        const req = createMockRequest(path, false);
-        mw(req);
-        expect(NextResponse.json).toHaveBeenCalledWith(
-          { error: "Unauthorized" },
-          { status: 401 },
-        );
-      },
-    );
-
-    it.each(protectedPaths)(
-      "allows authenticated access to %s",
-      (path) => {
-        const req = createMockRequest(path, true);
-        mw(req);
-        expect(NextResponse.next).toHaveBeenCalled();
-        expect(NextResponse.json).not.toHaveBeenCalled();
-      },
-    );
-  });
-
-  describe("non-API routes", () => {
-    it("allows unauthenticated access to public pages", () => {
-      const req = createMockRequest("/", false);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-    });
-
-    it("allows access to /onboarding", () => {
-      const req = createMockRequest("/onboarding", false);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-      expect(NextResponse.json).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("/api/tools routes", () => {
-    it("returns 401 for unauthenticated /api/tools", () => {
-      const req = createMockRequest("/api/tools", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
-
-    it("allows authenticated access to /api/tools", () => {
-      const req = createMockRequest("/api/tools", true);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-      expect(NextResponse.json).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("/api/drive-sync routes", () => {
-    beforeEach(() => vi.clearAllMocks());
-
-    it("returns 401 for unauthenticated requests to /api/drive-sync", () => {
-      const req = createMockRequest("/api/drive-sync", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
-
-    it("allows authenticated requests to /api/drive-sync", () => {
-      const req = createMockRequest("/api/drive-sync", true);
-      mw(req);
-      expect(NextResponse.json).not.toHaveBeenCalled();
-      expect(NextResponse.next).toHaveBeenCalled();
-    });
-
-    it("returns 401 for unauthenticated /api/drive-sync/cron", () => {
-      const req = createMockRequest("/api/drive-sync/cron", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
-
-    it("returns 401 for unauthenticated /api/drive-sync/abc/trigger", () => {
-      const req = createMockRequest("/api/drive-sync/abc/trigger", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
-  });
-
-  describe("/api/costs routes", () => {
-    it("returns 401 for unauthenticated /api/costs", () => {
-      const req = createMockRequest("/api/costs", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
-
-    it("returns 401 for unauthenticated /api/costs/summary", () => {
-      const req = createMockRequest("/api/costs/summary", false);
-      mw(req);
-      expect(NextResponse.json).toHaveBeenCalledWith(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
-    });
-
-    it("allows authenticated access to /api/costs", () => {
-      const req = createMockRequest("/api/costs", true);
-      mw(req);
-      expect(NextResponse.next).toHaveBeenCalled();
-      expect(NextResponse.json).not.toHaveBeenCalled();
-    });
-  });
-});
+export const config = {
+  // Match all routes except static files and Next.js internals
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};
 </file>
 
 <file path="prisma/schema.prisma">
@@ -51734,56 +51784,6 @@ export class NotificationService {
     }
   }
 }
-</file>
-
-<file path="src/middleware.ts">
-import { auth } from "@/lib/auth";
-import { NextResponse } from "next/server";
-
-export default auth((req) => {
-  const { pathname } = req.nextUrl;
-
-  // Allow auth endpoints
-  if (pathname.startsWith("/api/auth")) {
-    return NextResponse.next();
-  }
-
-  // Allow webhook endpoints (Slack, etc.) — these verify signatures independently
-  if (pathname.startsWith("/api/webhooks")) {
-    return NextResponse.next();
-  }
-
-  // Protect /dashboard/* routes — redirect to sign in
-  if (pathname.startsWith("/dashboard")) {
-    if (!req.auth) {
-      const signInUrl = new URL("/api/auth/signin", req.url);
-      signInUrl.searchParams.set("callbackUrl", pathname);
-      return NextResponse.redirect(signInUrl);
-    }
-    return NextResponse.next();
-  }
-
-  // Protect ALL /api/* routes — deny by default
-  if (pathname.startsWith("/api/")) {
-    if (!req.auth) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
-
-  // Protect /api/drive-sync/* routes — require authentication
-  if (pathname.startsWith("/api/drive-sync")) {
-    if (!req.auth) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
-
-  return NextResponse.next();
-});
-
-export const config = {
-  // Match all routes except static files and Next.js internals
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
-};
 </file>
 
 <file path="src/components/sidebar.tsx">
